@@ -61,7 +61,7 @@
   <h2>Extension</h2>
   <div class="grid"><button data-ext="opt:0">Existant</button><button data-ext="opt:A">A · pavillon</button><button data-ext="opt:B">B · maisonnette</button><button data-ext="opt:C">C · prolongement</button></div>
   <div id="extDesc"><div data-for="0"><b>La maison existante</b> : la maison telle qu&#x27;elle est aujourd&#x27;hui.</div><div data-for="A"><b>Le pavillon en retrait et son patio</b> : volume de 25,0 m² contre le pignon ouest, à plus de 10 m du fond (conforme) : couloir et coin bureau sur le patio au nord, chambre 10,3 m² et salle de bain 3,7 m² au sud ; porte acoustique dans le pignon, face au hall. Fenêtre ouest du séjour conservée sur le patio, arbre T9 déplacé.</div><div data-for="B"><b>La maisonnette reliée</b> : pavillon de 24,6 m² à plus de 10 m du fond (conforme) : chambre 10,2 m², salle de bain 3,3 m² et couloir avec coin bureau, relié au séjour par un lien vitré servant de sas. Fenêtre ouest du séjour conservée, arbre T9 déplacé.</div><div data-for="C"><b>Le prolongement nord</b> : la maison se prolonge au rez-de-chaussée côté jardin, sur toute sa largeur (6,70 × 3,50 m, 23,5 m²) et sous la fenêtre de l&#x27;étage : chambre 10,4 m² ouverte à l&#x27;ouest par une grande porte-fenêtre sur terrasse, bureau 2,3 m² derrière une verrière d&#x27;atelier, salle de bain 3,2 m² (aménagement C1). On y entre par la fenêtre de la salle de bain devenue porte ; la salle de bain devient WC + sas. Hors règle (4,83 m du fond, 2,30 m de Bâti 2) : dérogation à obtenir.</div></div>
-  <div data-for="A B C"><h2>Façade</h2><div class="subh">Bardage bois, teinte :</div><div class="grid3 woods"><button data-ext="fac:bois" title="Bardage bois naturel"><i style="background-color:#a98a6c"></i>Naturel</button><button data-ext="fac:bois-miel" title="Bardage bois miel"><i style="background-color:#c48d42"></i>Miel</button><button data-ext="fac:bois-cedre" title="Bardage bois cèdre"><i style="background-color:#925339"></i>Cèdre</button><button data-ext="fac:bois-gris" title="Bardage bois grisé"><i style="background-color:#9f9a92"></i>Grisé</button><button data-ext="fac:bois-noir" title="Bardage bois noir"><i style="background-color:#2a2724"></i>Noir</button><button data-ext="fac:bois-vert" title="Bardage bois vert d&#x27;eau"><i style="background-color:#94bb9c"></i>Vert d&#x27;eau</button></div><div class="grid"><button data-ext="fac:mix">Meulière + enduit</button><button data-ext="fac:enduit">Enduit</button></div><h2>Toiture</h2><div class="grid"><button data-ext="toit:vege">Toit plat végétalisé</button><button data-ext="toit:tuile">Tuiles</button></div></div>
+  <div data-for="A B C"><h2>Façade</h2><div class="subh">Bardage bois, teinte :</div><div class="grid3 woods"><button data-ext="fac:bois" title="Bardage bois mélèze"><i style="background-color:#bd9273"></i>Mélèze</button><button data-ext="fac:bois-douglas" title="Bardage bois douglas"><i style="background-color:#b27a4c"></i>Douglas</button><button data-ext="fac:bois-cedre" title="Bardage bois red cedar"><i style="background-color:#915d40"></i>Red cedar</button><button data-ext="fac:bois-thermo" title="Bardage bois pin thermo"><i style="background-color:#765236"></i>Pin thermo</button><button data-ext="fac:bois-gris" title="Bardage bois pré-grisé"><i style="background-color:#807a71"></i>Pré-grisé</button><button data-ext="fac:bois-brule" title="Bardage bois bois brûlé"><i style="background-color:#28282a"></i>Bois brûlé</button></div><div data-for="C" id="poseRow"><div class="subh">Pose des lames :</div><div class="grid" style="margin-bottom:6px"><button data-ext="pose:ajour">Ajourée (jour 8 mm)</button><button data-ext="pose:joint">Lames jointives</button></div></div><div class="subh">Autres revêtements :</div><div class="grid"><button data-ext="fac:mix">Meulière + enduit</button><button data-ext="fac:enduit">Enduit</button></div><h2>Toiture</h2><div class="grid"><button data-ext="toit:vege">Toit plat végétalisé</button><button data-ext="toit:tuile">Tuiles</button></div></div>
   <div data-for="C"><h2>Arbres proches</h2><div class="grid"><button data-ext="ghost:0">Feuillage normal</button><button data-ext="ghost:1">Feuillage transparent</button></div></div>
   <h2>Points de vue</h2>
   <div class="grid">
@@ -113,7 +113,8 @@
 // Extension volumes for maison_3d_options.html (house-local frame of maison_3d.html).
 // Options are described in the study frame: s along the north facade from its west end (towards east),
 // t outwards from the north facade (towards the back limit). x = xW + s, z = zR - t.
-// URL parameters: fac = bois[-miel|-cedre|-gris|-noir|-vert] | mix | enduit (cladding), toit = vege | tuile (roof); defaults per option below.
+// URL parameters: fac = bois[-douglas|-cedre|-thermo|-gris|-brule] | mix | enduit (cladding), toit = vege | tuile (roof),
+// pose = ajour | joint (option C: spaced or butted boards); defaults per option below.
 window.EXT_DEFAULTS = { A: ['mix', 'vege'], B: ['mix', 'tuile'], C: ['bois', 'vege'] };
 window.EXT_HOOK = function (ctx) {
   const opt = window.EXT_OPT;
@@ -121,7 +122,8 @@ window.EXT_HOOK = function (ctx) {
   const { THREE, M, house, buildWall, box, cylBetween, std, xW, zR, V3 } = ctx;
   const X = s => xW + s, Z = t => zR - t;
   const q = new URLSearchParams(location.search), DEF = window.EXT_DEFAULTS[opt];
-  const FAC = (q.get('fac') || DEF[0]).replace('crepi', 'enduit'), TOIT = q.get('toit') || DEF[1];
+  const OLD = { crepi: 'enduit', 'bois-miel': 'bois-douglas', 'bois-noir': 'bois-brule', 'bois-vert': 'bois' }, fac = q.get('fac') || DEF[0];
+  const FAC = OLD[fac] || fac, TOIT = q.get('toit') || DEF[1];
 
   const alu = std({ color: 0x33373b, roughness: .45, metalness: .55 });
   const sedum = std({ map: M.foliage.map, color: 0xb4b878, roughness: 1 });
@@ -129,14 +131,14 @@ window.EXT_HOOK = function (ctx) {
   const enduitPierre = std({ map: M.white.map, color: 0xf0dcbc, roughness: .92 });
   const socle = std({ map: M.white.map, color: 0x948878, roughness: .95 });
   const WOOD = FAC.startsWith('bois');
-  const bois = std({ map: boardsTexture(THREE, WOOD ? FAC : 'bois'), roughness: FAC === 'bois-noir' ? .7 : .82 });
+  const bois = WOOD && opt !== 'C' ? std({ map: boardsTexture(THREE, FAC), roughness: .82 }) : null;
 
   // string lights end on the north-west corner and the NW downpipe would cross the new roof
   const rm = [];
   house.traverse(o => {
     if (!o.isMesh) return;
     if (o.geometry.type === 'TubeGeometry' || o.material === M.bulb) rm.push(o);
-    if (o.material === M.zinc && Math.abs(o.position.x - (xW - .09)) < .03 && Math.abs(o.position.z - (zR + .15)) < .05) rm.push(o);
+    if (opt !== 'C' && o.material === M.zinc && Math.abs(o.position.x - (xW - .09)) < .03 && Math.abs(o.position.z - (zR + .15)) < .05) rm.push(o);
   });
   // garden furniture standing where the north extension goes
   if (opt === 'C') for (const o of house.children) {
@@ -300,69 +302,343 @@ window.EXT_HOOK = function (ctx) {
     slab(-1.4, 0, -5.25, -4.05, 3.0);
     deck(-6.9, -5.1, -3.6, -2.6, M.wood, .5);
   }
-  if (opt === 'C') {
-    // ground-floor extension of the house towards the north, within its width (6.70 m) and well below its eaves;
-    // reached through the former bathroom window, turned into a door
-    const c = [3.35, 1.75];
-    // layout C1: large west french window for the bedroom, small north windows for the desk and the bathroom
-    const nOps = [fen(3.85, 4.55, { y: 1.4, h: 1.2 }), fen(5.0, 5.5, { y: 2.1, h: .7, leaves: 1 })];
-    const wOps = [{ a: .85, b: 2.65, y: .55, h: 2.15, leaves: 2, roller: .2 }];
-    if (TOIT === 'tuile') {
-      // 35 deg double-pitch roof, ridge parallel to the street; zinc gutter against the house gable
-      const E = 3.0, P = THREE_DEG(35), half = 1.75, R = E + half * Math.tan(P);
-      fw([0.005, 3.5], [6.695, 3.5], E, nOps, c, 'e', { cap: false });
-      fw([0, .005], [0, 3.495], E, wOps, c, 'm', { ridge: R });
-      fw([6.7, .005], [6.7, 3.495], E, [], c, 'm', { ridge: R });
-      const w = 6.7 + .5, xc = X(3.35), zc = Z(1.75);
-      tilesAlongX(xc, w, zc, R, P, half - .03, half + .3);
-      const yg = E - .3 * Math.tan(P) - .05, zg = Z(3.5 + .25);
-      cylBetween(house, V3(X(-.25), yg, zg), V3(X(6.95), yg, zg), .06, M.zinc, 10);
-      cylBetween(house, V3(X(-.15), .1, zg), V3(X(-.15), yg, zg), .04, M.zinc, 8);
-      box(house, M.zinc, w, .08, .3, xc, E - .02, Z(.15));
-    } else {
-      const H = 3.5;
-      fw([0.005, 3.5], [6.695, 3.5], H, nOps, c, 'e');
-      fw([0, .005], [0, 3.495], H, wOps, c, 'm');
-      fw([6.7, .005], [6.7, 3.495], H, [], c, 'm');
-      slab(0, 6.7, 0, 3.5, H);
+  if (opt === 'C') extensionC();
+
+  // ---------------------------------------------------------------- option C, detailed
+  // ground-floor extension of the house towards the north, within its width (6.70 m) and well below its eaves;
+  // reached through the former bathroom window, turned into a door
+  function extensionC() {
+    const c = [3.35, 1.75], JOINT = q.get('pose') === 'joint';
+    const zinc = std({ color: 0x858b8f, roughness: .42, metalness: .55 }), dark = std({ color: 0x14120f, roughness: 1 });
+    const inox = std({ color: 0xb9bcbe, roughness: .35, metalness: .8 }), anthr = std({ color: 0x2b2e31, roughness: .5, metalness: .4 });
+    const vitre = std({ color: 0x74899a, roughness: .03, metalness: .9, transparent: true, opacity: .36, side: THREE.DoubleSide, depthWrite: false });
+    const depoli = std({ color: 0xdfe8ea, roughness: .55, metalness: .1 });
+    const blanc = std({ color: 0xf1ede6, roughness: .95 }), rnd = lcg(29);
+
+    // extruded polygon standing on the line A-B; its outer face is `out` metres in front of the line
+    function poly(A, B, outline, holes, mat, thick, out) {
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+      const sh = new THREE.Shape(outline.map(p => new THREE.Vector2(p[0], p[1])));
+      for (const [x0, y0, x1, y1] of holes) sh.holes.push(new THREE.Path([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => new THREE.Vector2(p[0], p[1]))));
+      const g = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
+      g.applyMatrix4(new THREE.Matrix4().makeBasis(V3(ux, 0, uz), V3(0, 1, 0), V3(nx, 0, nz)).setPosition(A[0] + nx * (out - thick), 0, A[1] + nz * (out - thick)));
+      const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; house.add(m);
+      return { a: A, ux, uz, nx, nz, L, rot: Math.atan2(-uz, ux) };
     }
-    deck(-1.35, 0, .6, 2.9, M.wood, .45);
-    deck(-1.7, -1.35, .6, 2.9, M.wood, .22);
+    const put = (g, w, s, o = 0) => { g.position.set(w.a[0] + w.ux * s + w.nx * o, 0, w.a[1] + w.uz * s + w.nz * o); g.rotation.y = w.rot; house.add(g); };
+
+    // vertical boards cut around the openings: 70 mm boards 8 mm apart, or 135 mm boards butted together
+    const lames = WOOD ? planks(THREE, FAC) : null, vis = [];
+    function clad(w, y0, top, holes, breaks = []) {
+      const pitch = JOINT ? .138 : .078, gap = JOINT ? .003 : .008, in0 = .026;
+      const len = w.L - 2 * in0, n = Math.round((len + gap) / pitch), p = (len + gap) / n;
+      const W = V3(w.ux, 0, w.uz), U = V3(0, 1, 0), N = V3(w.nx, 0, w.nz), o = V3(w.a[0], 0, w.a[1]);
+      for (let i = 0; i < n; i++) {
+        const b0 = in0 + i * p, b1 = b0 + p - gap, brd = lames.board(b0, b1 - b0);
+        const cuts = [b0, b1, ...holes.flatMap(h => [h[0], h[2]]), ...breaks].filter(v => v >= b0 && v <= b1).sort((a, b) => a - b);
+        for (let k = 0; k + 1 < cuts.length; k++) {
+          const u0 = cuts[k], u1 = cuts[k + 1], um = (u0 + u1) / 2; if (u1 - u0 < 1e-4) continue;
+          let y = y0;
+          for (const h of holes.filter(h => h[0] < um && h[2] > um).sort((a, b) => a[1] - b[1])) {
+            if (h[1] > y + .005) lames.add(o, W, U, N, u0, u1, y, h[1], h[1], .022, brd);
+            y = h[3];
+          }
+          lames.add(o, W, U, N, u0, u1, y, top(u0), top(u1), .022, brd);
+        }
+        // stainless screws on every batten
+        const um = (b0 + b1) / 2, off = JOINT ? [-.04, .04] : [0];
+        for (let y = y0 + .08; y < top(um) - .05; y += .59) for (const d of off) {
+          if (holes.some(h => um + d > h[0] - .01 && um + d < h[2] + .01 && y > h[1] - .01 && y < h[3] + .01)) continue;
+          vis.push(new THREE.Matrix4().makeBasis(W, U, N).setPosition(o.clone().addScaledVector(W, um + d).addScaledVector(U, y).addScaledVector(N, .0006)));
+        }
+      }
+    }
+
+    // window or french window: folded zinc lining, frame, sashes, seals, handle, shutter rails and end slat
+    function joinery(w, o, trim) {
+      const g = new THREE.Group(), y0 = o.y, H = o.h, W2 = o.w / 2, pr = WOOD ? .014 : .004, e = .012, dp = .15 + pr, zc = pr - dp / 2;
+      const lin = WOOD ? zinc : M.white, F = (m, ww, hh, dd, x, y, z) => box(g, m, ww, hh, dd, x, y, z);
+      F(lin, e, H, dp, -W2 + e / 2, y0 + H / 2, zc); F(lin, e, H, dp, W2 - e / 2, y0 + H / 2, zc);
+      F(lin, o.w, e, dp + .012, 0, y0 + H - e / 2, zc + .006);
+      const sill = F(o.pf ? inox : WOOD ? zinc : M.white, o.w + (o.pf ? 0 : .05), o.pf ? .02 : .014, dp + .04, 0, y0 + .008, zc + .02);
+      if (!o.pf) sill.rotation.x = .07;
+      if (trim) for (const [ww, hh, x, y] of [[.1, H + .2, -W2 - .05, y0 + H / 2], [.1, H + .2, W2 + .05, y0 + H / 2], [o.w, .1, 0, y0 + H + .05], ...(o.pf ? [] : [[o.w, .1, 0, y0 - .05]])])
+        F(M.white, ww, hh, .03, x, y, .014);
+      const iw = o.w - 2 * e, yb = y0 + .018, ih = H - e - .018, zf = -.115, fr = o.pf ? .042 : .034;
+      for (const sg of [-1, 1]) F(M.pvc, fr, ih, .07, sg * (iw / 2 - fr / 2), yb + ih / 2, zf);
+      F(M.pvc, iw, fr, .07, 0, yb + ih - fr / 2, zf); F(M.pvc, iw, fr, .07, 0, yb + fr / 2, zf);
+      const n = o.leaves, lw = (iw - 2 * fr) / n, lh = ih - 2 * fr, st = o.pf ? .058 : .046, br = o.pf ? .085 : st;
+      for (let i = 0; i < n; i++) {
+        const x = -iw / 2 + fr + lw * (i + .5), yy = yb + fr, z = zf + .016, gw = lw - 2 * st, gh = lh - st - br, gy = yy + br + gh / 2;
+        for (const sg of [-1, 1]) F(M.pvc, st - .003, lh - .006, .062, x + sg * (lw / 2 - st / 2), yy + lh / 2, z);
+        F(M.pvc, gw, st, .062, x, yy + lh - st / 2 - .003, z); F(M.pvc, gw, br, .062, x, yy + br / 2 + .003, z);
+        for (const sg of [-1, 1]) { F(dark, .005, gh, .05, x + sg * (gw / 2 - .0025), gy, z); F(dark, gw, .005, .05, x, gy + sg * (gh / 2 - .0025), z); }
+        const v = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), o.frosted ? depoli : vitre); v.position.set(x, gy, z); g.add(v);
+        if (i === n - 1 && !o.frosted) { const hy = o.pf ? yy + 1.0 : gy; F(inox, .024, .1, .012, x - lw / 2 + st / 2, hy, z + .036); F(inox, .018, .018, .04, x - lw / 2 + st / 2, hy + .02, z + .055); F(inox, .016, .115, .014, x - lw / 2 + st / 2, hy - .03, z + .076); }
+      }
+      if (n === 2) F(M.pvc, .05, lh - .01, .016, 0, yb + fr + lh / 2, zf + .053);
+      if (o.shutter) {   // box hidden behind the cladding: only the rails and the end slat show
+        for (const sg of [-1, 1]) { F(M.pvc, .045, ih, .026, sg * (iw / 2 - .0225), yb + ih / 2, -.052); F(dark, .008, ih, .004, sg * (iw / 2 - .041), yb + ih / 2, -.038); }
+        F(M.pvc, iw - .06, .05, .014, 0, yb + ih - .028, -.052); F(M.pvc, iw - .06, .05, .012, 0, yb + ih - .078, -.053); F(dark, iw - .06, .003, .016, 0, yb + ih - .053, -.052);
+      }
+      put(g, w, o.s);
+    }
+
+    // one façade: rain screen and boards (or masonry), plinth, drip flashing and joinery
+    function facade(p, q0, E, R, ops, role) {
+      let A = [X(p[0]), Z(p[1])], B = [X(q0[0]), Z(q0[1])];
+      const ci = [X(c[0]), Z(c[1])], dx = B[0] - A[0], dz = B[1] - A[1];
+      if (((A[0] + B[0]) / 2 - ci[0]) * -dz + ((A[1] + B[1]) / 2 - ci[1]) * dx < 0) { [A, B] = [B, A]; [p, q0] = [q0, p]; }
+      const L = Math.hypot(dx, dz), ax = p[0] !== q0[0] ? 0 : 1;
+      const loc = ops.map(o => ({ ...o, s: Math.abs((o.a + o.b) / 2 - p[ax]), w: Math.abs(o.b - o.a) }));
+      const holes = loc.map(o => [o.s - o.w / 2, o.y, o.s + o.w / 2, o.y + o.h]);
+      const top = u => R ? E + Math.min(u, L - u) * (R - E) / (L / 2) : E;
+      const line = i => [[i, 0], [L - i, 0], [L - i, top(i)], ...(R ? [[L / 2, R]] : []), [i, top(i)]];
+      let w;
+      if (WOOD) {
+        w = poly(A, B, line(.05), holes, dark, .22, -.046);
+        clad(w, .535, top, holes, R ? [L / 2] : []);
+        poly(A, B, [[.014, 0], [L - .014, 0], [L - .014, .515], [.014, .515]], [], socle, .08, -.014);
+        const fl = new THREE.Group(); box(fl, zinc, L + .01, .012, .06, L / 2, .522, -.018); box(fl, zinc, L + .01, .022, .003, L / 2, .513, .0125); put(fl, w, 0);
+      } else {
+        w = poly(A, B, line(.005), holes, face(role), .3, 0);
+        if (FAC === 'mix') plinth(w, true); else plinth(w, false, socle);
+      }
+      const trim = FAC === 'mix' && role === 'm';
+      loc.forEach(o => joinery(w, o, trim));
+      return w;
+    }
+
+    // layout C1: large west french window for the bedroom, small north windows for the desk and the bathroom
+    const nOps = [{ a: 3.85, b: 4.55, y: 1.4, h: 1.2, leaves: 1 }, { a: 5.0, b: 5.5, y: 2.1, h: .7, leaves: 1, frosted: true }];
+    const wOps = [{ a: .85, b: 2.65, y: .55, h: 2.15, leaves: 2, pf: true, shutter: true }];
+    const TUILE = TOIT === 'tuile', H = 3.5, E = TUILE ? 3.0 : H, P = THREE_DEG(35), half = 1.75, R = TUILE ? E + half * Math.tan(P) : 0;
+    facade([0, 3.5], [6.7, 3.5], E, 0, nOps, 'e');
+    facade([0, 0], [0, 3.5], E, R, wOps, 'm');
+    facade([6.7, 0], [6.7, 3.5], E, R, [], 'm');
+    const xm = X(3.35);
+    // folded zinc closing the cladding against the stone
+    if (WOOD) for (const s of [.012, 6.688]) box(house, zinc, .026, (TUILE ? E : H) - .54, .024, X(s), .535 + ((TUILE ? E : H) - .54) / 2, Z(.013));
+    if (TUILE) {
+      // 35 deg double-pitch roof, ridge parallel to the street; zinc gutter against the house gable
+      const w = 6.7 + .5, zc = Z(1.75);
+      tilesAlongX(xm, w, zc, R, P, half - .03, half + .3);
+      const yg = E - .3 * Math.tan(P) - .05, zg = Z(3.5 + .25);
+      cylBetween(house, V3(X(-.25), yg, zg), V3(X(6.95), yg, zg), .06, M.zinc, 12);
+      cylBetween(house, V3(X(6.5), .1, Z(3.56)), V3(X(6.5), yg - .3, Z(3.56)), .04, M.zinc, 12);
+      cylBetween(house, V3(X(6.5), yg - .3, Z(3.56)), V3(X(6.5), yg, zg), .04, M.zinc, 12);
+      box(house, M.zinc, w, .08, .3, xm, E - .02, Z(.15));
+    } else {
+      // folded zinc coping with drip edges and standing joints
+      const cap = (s0, s1, t0, t1) => box(house, zinc, X(s1) - X(s0), .014, Z(t0) - Z(t1), X((s0 + s1) / 2), H + .012, Z((t0 + t1) / 2));
+      cap(-.035, .3, 0, 3.535); cap(6.4, 6.735, 0, 3.535); cap(.3, 6.4, 3.2, 3.535);
+      for (const s of [-.035, 6.735]) box(house, zinc, .006, .085, 3.53, X(s), H - .024, Z(1.768));
+      box(house, zinc, 6.77, .085, .006, xm, H - .024, Z(3.535));
+      for (const s of [2.2, 4.45]) box(house, zinc, .03, .012, .345, X(s), H + .024, Z(3.365));
+      for (const s of [.132, 6.568]) box(house, zinc, .345, .012, .03, X(s), H + .024, Z(1.75));
+      // green roof: slab, gravel strip, metal edging, sedum mat with tufts; lead flashing against the house
+      box(house, M.roofGrey, 6.3, .3, 3.3, xm, H - .34, Z(1.65));
+      for (const s of [.285, 6.415]) box(house, zinc, .05, .17, 3.2, X(s), H - .08, Z(1.6));
+      box(house, zinc, 6.18, .17, .05, xm, H - .08, Z(3.215));
+      metricUV(box(house, M.gravel, 6.1, .03, 3.2, xm, H - .175, Z(1.6)), 6.1, .03, 3.2);
+      box(house, inox, 5.52, .06, 2.62, xm, H - .155, Z(1.6));
+      const mat = std({ map: sedumTexture(THREE), roughness: 1 });
+      metricUV(box(house, mat, 5.5, .07, 2.6, xm, H - .145, Z(1.6)), 5.5, .07, 2.6);
+      const N = 1100, tf = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), std({ color: 0xffffff, roughness: 1 }), N), m4 = new THREE.Matrix4(), col = new THREE.Color();
+      for (let i = 0; i < N; i++) {
+        const r = .02 + rnd() * .035;
+        m4.compose(V3(X(.65 + rnd() * 5.4), H - .11 + r * .3, Z(.35 + rnd() * 2.5)), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, 0)), V3(r, r * .6, r));
+        tf.setMatrixAt(i, m4);
+        const k = rnd(); tf.setColorAt(i, k < .62 ? col.setHSL(.2 + rnd() * .07, .36, .2 + rnd() * .1) : k < .88 ? col.setHSL(.02 + rnd() * .03, .4, .22 + rnd() * .08) : col.setHSL(.14, .5, .34));
+      }
+      tf.receiveShadow = true; house.add(tf);
+      box(house, zinc, 6.7, .16, .012, xm, H + .03, Z(.012)); box(house, zinc, 6.7, .012, .06, xm, H + .11, Z(.02));
+      // rainwater: hopper and downpipe with collars at the north-east corner
+      const xp = X(6.45), zp = Z(3.57);
+      box(house, zinc, .2, .2, .13, xp, H - .24, zp); box(house, zinc, .23, .02, .16, xp, H - .135, zp);
+      cylBetween(house, V3(xp, .16, zp), V3(xp, H - .33, zp), .04, zinc, 14); cylBetween(house, V3(xp, .17, zp), V3(xp, .07, zp - .12), .04, zinc, 14);
+      for (const y of [.75, 1.75, 2.75]) cylBetween(house, V3(xp, y, zp), V3(xp, y + .03, zp), .047, zinc, 14);
+    }
+    // wall light between the house corner and the french window
+    cylBetween(house, V3(X(-.075), 2.2, Z(.43)), V3(X(-.075), 2.42, Z(.43)), .038, anthr, 18);
+    box(house, anthr, .05, .08, .05, X(-.025), 2.31, Z(.43));
+    for (const y of [2.198, 2.422]) cylBetween(house, V3(X(-.075), y - .002, Z(.43)), V3(X(-.075), y + .002, Z(.43)), .03, M.lampGlass, 18);
+
+    // ---- what is seen through the panes: layout C1 (bed against the glazed partition, cupboard, curtains)
+    {
+      const oak = std({ color: 0xb58d62, roughness: .7 }), linen = std({ color: 0xe9e4da, roughness: 1 }), blue = std({ color: 0x6f8a8c, roughness: 1 });
+      const inb = (m, s0, s1, t0, t1, y0, y1) => box(house, m, s1 - s0, y1 - y0, t1 - t0, X((s0 + s1) / 2), (y0 + y1) / 2, Z((t0 + t1) / 2));
+      const yc = Math.min(E, H) - .5;
+      inb(oak, .28, 6.42, .02, 3.22, .4, .55); inb(blanc, .28, 6.42, .02, 3.22, yc, yc + .04);
+      inb(blanc, .28, 6.42, .15, .17, .55, yc); inb(oak, 3.56, 3.62, .17, .97, .55, 2.6); inb(blanc, 3.55, 3.65, .97, 1.15, .55, yc); inb(blanc, 3.55, 3.65, .17, .97, 2.6, yc); inb(blanc, .27, 3.7, 3.2, 3.24, .55, yc); inb(blanc, 4.75, 4.85, 1.15, 3.2, .55, yc); inb(blanc, 3.65, 6.4, 1.05, 1.15, .55, yc);
+      inb(blanc, 3.55, 3.65, 1.15, 3.2, .55, 1.65); inb(blanc, .27, .29, .02, .84, .55, yc); inb(blanc, .27, .29, 2.66, 3.2, .55, yc);
+      for (let i = 0; i <= 4; i++) { const t = 1.17 + i * .5; inb(anthr, 3.58, 3.62, t - .015, t + .015, 1.65, yc); }
+      inb(anthr, 3.58, 3.62, 1.15, 3.2, 1.65, 1.68); inb(anthr, 3.58, 3.62, 1.15, 3.2, 2.3, 2.33);
+      inb(oak, 1.5, 3.55, 1.0, 2.6, .62, .84); inb(linen, 1.55, 3.5, 1.03, 2.57, .84, 1.04); inb(blue, 1.53, 2.75, 1.0, 2.6, .9, 1.08);
+      inb(linen, 3.0, 3.45, 1.12, 1.75, 1.04, 1.17); inb(linen, 3.0, 3.45, 1.87, 2.5, 1.04, 1.17);
+      inb(blanc, .32, 1.45, .18, .72, .55, 2.75); inb(oak, 4.25, 4.73, 1.2, 3.15, 1.26, 1.3);
+      // sheer curtains drawn to the sides, in soft folds
+      const voile = std({ color: 0xf6f3ec, roughness: 1, side: THREE.DoubleSide });
+      for (const [t0, t1] of [[.72, 1.2], [2.3, 2.78]]) {
+        const g = new THREE.PlaneGeometry(t1 - t0, 2.2, 48, 1), a = g.attributes.position;
+        for (let i = 0; i < a.count; i++) a.setZ(i, .03 * Math.sin(a.getX(i) * 75) + .008 * Math.sin(a.getX(i) * 31));
+        g.computeVertexNormals(); const m = new THREE.Mesh(g, voile); m.rotation.y = -Math.PI / 2; m.position.set(X(.4), 1.7, Z((t0 + t1) / 2)); m.receiveShadow = true; house.add(m);
+      }
+    }
+
+    // ---- west terrace: as long as the extension is deep (3.50 m) and on to the living-room window (3.00 m further south),
+    // 2.25 m deep, one step below the floor, with a continuous step along the garden
+    {
+      const T0 = -3.0, T1 = 3.5, D = 2.25, Y = .45, ys = .225, ST = .36;
+      // living-room side: the planting along the wall gives way to the boards
+      house.children.filter(o => o.isMesh && o.material === M.bush && o.position.x > X(-D) && o.position.x < X(0) && o.position.z > Z(T1) && o.position.z < Z(T0 - .3)).forEach(o => house.remove(o));
+      const pl = planks(THREE, 'pin'), AX = V3(1, 0, 0), AY = V3(0, 1, 0), AZ = V3(0, 0, 1), NX = V3(-1, 0, 0), NZ = V3(0, 0, -1);
+      // boards run along the wall, laid in two lengths with staggered joints; the first one stops at the wall
+      const n = 15, p = D / n, len = T1 - T0, zN = Z(T1);
+      const lay = (x0, y, i, a, b) => { const brd = pl.board(0, p - .005); pl.add(V3(x0, y, zN), NX, AZ, AY, .0025, p - .0025, a + .001, b - .001, b - .001, .027, brd, true); };
+      for (let i = 0; i < n; i++) {
+        const j = [2.4, 4.0, 3.2][i % 3], x0 = X(-i * p);
+        // removable grating over the cellar vent (0.60 m long, two boards wide)
+        const parts = i < 2 ? [[0, 4.2], [4.8, len]] : [[0, j], [j, len]];
+        for (const [a, b] of parts) lay(x0, Y, i, a, b);
+        for (let z = .25; z < len; z += .5) for (const d of [.035, p - .035]) if (!(i < 2 && z > 4.18 && z < 4.82))
+          vis.push(new THREE.Matrix4().makeBasis(AX, NZ, AY).setPosition(X(-i * p - d), Y + .0006, zN + z));
+      }
+      for (let k = 0; k < 13; k++) box(house, zinc, .012, .025, .59, X(-.018 - k * .0225), Y - .0135, Z(-1.0));
+      for (const t of [-1.295, -.705]) box(house, zinc, 2 * p - .01, .027, .012, X(-p), Y - .014, Z(t));
+      for (let i = 0; i < 3; i++) { const pp = ST / 3, brd = pl.board(0, pp - .005); for (const [a, b] of i % 2 ? [[0, 4.1], [4.1, len]] : [[0, 2.5], [2.5, len]]) pl.add(V3(X(-D - i * pp), ys, zN), NX, AZ, AY, .0025, pp - .0025, a + .001, b - .001, b - .001, .027, brd, true); }
+      // fascias: risers on the garden side, ends of the platform to the north and to the south
+      const riser = (x, y1, h) => { for (const [a, b] of [[0, 3.4], [3.4, len]]) pl.add(V3(x, y1, zN), V3(0, -1, 0), AZ, NX, 0, h, a + .001, b - .001, b - .001, .024, pl.board(0, h), false); };
+      riser(X(-D + .012), Y - .03, .196); riser(X(-D - ST + .012), ys - .03, .15);
+      for (const [t, N, L] of [[T1 - .004, NZ, NX], [T0 + .004, AZ, NX]]) {
+        const W = N === NZ ? V3(0, -1, 0) : V3(0, 1, 0);
+        for (const [hi, h, r] of [[Y - .03, .19, D - .02], [Y - .226, .17, D - .02], [ys - .03, .15, D + ST - .02]]) {
+          if (r > D && hi > ys) continue;
+          const o = V3(X(r > D ? -D : 0), W.y > 0 ? hi - h : hi, Z(t)), l = r > D ? ST - .02 : r;
+          pl.add(o, W, L, N, 0, h, 0, l, l, .024, pl.board(0, h), false);
+        }
+      }
+      box(house, dark, D - .1, .38, len - .1, X(-D / 2), .2, Z((T0 + T1) / 2)); box(house, dark, ST, .15, len - .1, X(-D - ST / 2 + .04), .09, Z((T0 + T1) / 2));
+      house.add(pl.mesh(.72));
+
+      // garden armchairs and low table in front of the stone wall, pots with grasses at both ends
+      const teck = std({ color: 0x9a7350, roughness: .75 }), ecru = std({ color: 0xe6dfd0, roughness: 1 });
+      const armchair = (s, t, ry) => {
+        const g = new THREE.Group(), b = (m, w, h, d, x, y, z) => box(g, m, w, h, d, x, y, z);
+        for (const x of [-.33, .33]) { b(teck, .045, .58, .045, x, .29, .32); b(teck, .045, .7, .045, x, .35, -.32); b(teck, .06, .025, .74, x, .59, 0); b(teck, .03, .06, .64, x, .27, 0); }
+        b(teck, .62, .06, .03, 0, .27, .32); b(teck, .62, .06, .03, 0, .27, -.32); b(teck, .62, .05, .03, 0, .68, -.33);
+        b(ecru, .6, .13, .6, 0, .36, .02); const d = b(ecru, .58, .42, .12, 0, .61, -.24); d.rotation.x = -.17;
+        g.position.set(X(s), Y, Z(t)); g.rotation.y = ry; house.add(g);
+      };
+      armchair(-.9, -.12, -Math.PI / 2 - .25); armchair(-.95, -1.72, -Math.PI / 2 + .3);
+      const tb = new THREE.Group(); cylBetween(tb, V3(0, .36, 0), V3(0, .39, 0), .27, teck, 32); for (let k = 0; k < 3; k++) { const a = k * 2.094 + .4; cylBetween(tb, V3(Math.cos(a) * .2, 0, Math.sin(a) * .2), V3(Math.cos(a) * .1, .37, Math.sin(a) * .1), .014, anthr, 8); }
+      cylBetween(tb, V3(.06, .39, .05), V3(.06, .48, .05), .035, ecru, 14); tb.position.set(X(-1.0), Y, Z(-.92)); house.add(tb);
+      const terre = std({ color: 0xa9694a, roughness: .9 }), herbe = [std({ color: 0x7d9350, roughness: 1, side: THREE.DoubleSide }), std({ color: 0xa3a468, roughness: 1, side: THREE.DoubleSide })];
+      const pot = (s, t, r, h, y = Y) => {
+        cylBetween(house, V3(X(s), y, Z(t)), V3(X(s), y + h, Z(t)), r * .78, terre, 24, r); cylBetween(house, V3(X(s), y + h - .05, Z(t)), V3(X(s), y + h, Z(t)), r * 1.07, terre, 24, r * 1.07);
+        cylBetween(house, V3(X(s), y + h, Z(t)), V3(X(s), y + h + .004, Z(t)), r * .95, M.soil, 24);
+        const G = 90, bl = new THREE.ConeGeometry(.007, 1, 3); bl.translate(0, .5, 0);
+        for (const m of herbe) {
+          const im = new THREE.InstancedMesh(bl, m, G), e = new THREE.Matrix4();
+          for (let i = 0; i < G; i++) { const a = rnd() * 6.283, tilt = rnd() * .55, rr = rnd() * r * .5; e.compose(V3(X(s) + Math.cos(a) * rr, y + h, Z(t) + Math.sin(a) * rr), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt)), V3(1, .35 + rnd() * .4, 1)); im.setMatrixAt(i, e); }
+          im.castShadow = true; house.add(im);
+        }
+      };
+      pot(-.32, 3.12, .19, .36); pot(-.68, 3.2, .13, .24); pot(-.33, -2.62, .17, .32);
+    }
+    if (lames) house.add(lames.mesh(FAC === 'bois-brule' ? .6 : .85));
+    const im = new THREE.InstancedMesh(new THREE.CircleGeometry(.0034, 8), FAC === 'bois-brule' ? anthr : inox, vis.length); vis.forEach((m, i) => im.setMatrixAt(i, m)); house.add(im);
   }
   M.pvc = pvc0;
 };
 function THREE_DEG(d) { return d * Math.PI / 180; }
-// vertical larch boards, 125 mm wide, 1 m per texture tile
-// cladding tones: [hue, hue spread, saturation, spread, lightness, spread] of the boards
+const lcg = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// Wood tones measured on photographs of real claddings: larch of the extension to a meulière house at Fontenay-sous-Bois
+// (atelier eem), and catalogue photos (Sivalbp) for douglas, red cedar, thermo-treated pine, pre-greyed and charred boards.
+// a: early wood, b: late wood (grain lines), alt: colour of the most different boards, mix: how far boards drift towards it,
+// grain: contrast of the grain, knots: average number of knots per board length, noeud: knot colour
 const WOOD_TONES = {
-  bois: [28, 6, 24, 10, 48, 10],            // mélèze / douglas naturel
-  'bois-miel': [31, 5, 38, 8, 46, 8],       // huilé miel
-  'bois-cedre': [15, 7, 38, 10, 36, 8],     // red cedar
-  'bois-gris': [34, 8, 5, 5, 55, 9],        // grisé argent (vieilli)
-  'bois-noir': [28, 8, 5, 4, 15, 5],        // lasure noire
-  'bois-vert': [128, 10, 20, 8, 63, 6],     // vert d'eau, comme le portail et les volets
+  bois: { a: '#bd9273', b: '#8f5e40', alt: '#a97c60', mix: .8, grain: .62, knots: 1.0, noeud: '#7a4a32' },
+  'bois-douglas': { a: '#b27a4c', b: '#80492a', alt: '#a0693f', mix: .8, grain: .6, knots: 1.3, noeud: '#5e3420' },
+  'bois-cedre': { a: '#a06a48', b: '#6f3f29', alt: '#6d4431', mix: 1, grain: .42, knots: 0, noeud: '#4a2a1c' },
+  'bois-thermo': { a: '#80593a', b: '#4d3220', alt: '#6b4930', mix: .8, grain: .62, knots: 1.5, noeud: '#2f1e14' },
+  'bois-gris': { a: '#847e75', b: '#5c5751', alt: '#74695d', mix: .9, grain: .5, knots: 1.0, noeud: '#55504b' },
+  'bois-brule': { a: '#242426', b: '#101012', alt: '#303033', mix: .8, grain: .8, knots: 1.6, noeud: '#3a3a3d' },
+  pin: { a: '#8f6a52', b: '#64442f', alt: '#7d5a45', mix: .9, grain: .5, knots: 1.6, noeud: '#452c1e' },   // decking, as under the Bâti 2 shelter
 };
-function boardsTexture(THREE, tone = 'bois') {
-  const S = 512, n = 8, bw = S / n, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d'), [h0, dh, s0, ds, l0, dl] = WOOD_TONES[tone] || WOOD_TONES.bois;
-  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < n; i++) {
-    const hue = h0 + rnd() * dh, sat = s0 + rnd() * ds, L = l0 + rnd() * dl;
-    g.fillStyle = `hsl(${hue},${sat}%,${L}%)`; g.fillRect(i * bw, 0, bw, S);
-    for (let k = 0; k < 24; k++) {
-      const x = i * bw + 4 + rnd() * (bw - 8), ph = rnd() * 6.28, f = 1 + Math.floor(rnd() * 3);
-      g.strokeStyle = `hsla(${hue - 4},${sat + 6}%,${Math.max(4, L - 10 - rnd() * 12)}%,${.2 + rnd() * .35})`;
-      g.lineWidth = .6 + rnd() * 1.2;
-      g.beginPath(); g.moveTo(x + Math.sin(ph) * 1.8, 0);
-      for (let y = 8; y <= S; y += 8) g.lineTo(x + Math.sin(y / S * 6.2832 * f + ph) * 1.8, y);
-      g.stroke();
+// eight different boards side by side, 2.40 m long, seamless lengthwise: flat-sawn (arched) or quarter-sawn (straight) grain
+function woodAtlas(tone) {
+  const S = 1024, V = 8, bw = S / V, T = WOOD_TONES[tone] || WOOD_TONES.bois, rnd = lcg(4711), TAU = 6.283185;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = rgb(T.a), B = rgb(T.b), K = rgb(T.noeud), Q = rgb(T.alt);
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data;
+  for (let v = 0; v < V; v++) {
+    const flat = v % 2 === 0 || T.knots > 1.4 && v % 4 === 1, m = T.mix * [0, .55, .2, 1, .35, .75, .1, .5][v], ph = [0, 1, 2, 3, 4, 5].map(() => rnd() * TAU);
+    const base = A.map((x, k) => x + (Q[k] - x) * m), late = B.map((x, k) => x + (Q[k] * .62 - x) * m * .5);
+    const cx = (rnd() - .5) * .3, rings = flat ? 15 + rnd() * 6 : 13 + rnd() * 7;
+    const kn = Array.from({ length: Math.floor(T.knots * .62 + rnd()) }, () => [(rnd() - .5) * .5, rnd(), .06 + rnd() * .1]);
+    const fib = Array.from({ length: bw }, () => rnd() - .5), fib2 = Array.from({ length: bw }, () => rnd() - .5);
+    for (let y = 0; y < S; y++) {
+      const Y = y / S, a = Y * TAU, sw = .05 * Math.sin(a + ph[0]) + .025 * Math.sin(3 * a + ph[1]), arch = 1.6 * Math.sin(a + ph[2]) + .5 * Math.sin(2 * a + ph[3]);
+      const f1 = .5 + .5 * Math.sin(2 * a + ph[4]), stain = .035 * Math.sin(a + ph[5]) + .02 * Math.sin(5 * a + ph[1]);
+      for (let x = 0; x < bw; x++) {
+        const u = x / bw - .5, e = u - cx - sw; let r = flat ? e * e * rings * 2.1 + arch : (u + sw * .4) * rings + .4 * arch, kd = 9;
+        for (const [kx, ky, kr] of kn) {
+          let dy = Math.abs(Y - ky); dy = Math.min(dy, 1 - dy); const q = Math.hypot((u - kx) / kr, dy * 17 / (kr * 1.8)); kd = Math.min(kd, q); r += 2.6 * Math.exp(-q * q * .12);
+        }
+        r += .05 * Math.sin(9 * a + u * 14); const fr = r - Math.floor(r), l = Math.min(1, Math.pow(fr, 3.2) * (fr > .93 ? (1 - fr) / .07 : 1) * 1.25) * T.grain;
+        const s = 1 + stain + .11 * (fib[x] * f1 + fib2[x] * (1 - f1)) + .03 * (rnd() - .5), edge = x < 3 || x > bw - 4 ? .86 : 1, k = kd < 1.6 ? Math.max(0, 1 - kd / 1.6) ** .7 * .72 : 0, o = (y * S + v * bw + x) * 4;
+        for (let j = 0; j < 3; j++) { const w = base[j] + (late[j] - base[j]) * l; d[o + j] = (w + (K[j] - w) * k) * s * edge; }
+        d[o + 3] = 255;
+      }
     }
-    g.fillStyle = 'rgba(35,22,12,.6)'; g.fillRect(i * bw, 0, 3, S);
-    g.fillStyle = 'rgba(255,240,215,.22)'; g.fillRect(i * bw + 3, 0, 2, S);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
+  g.putImageData(im, 0, 0); return c;
+}
+function woodTexture(THREE, canvas, srgb = true) {
+  const t = new THREE.CanvasTexture(canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// boards modelled one by one, merged in a single mesh; every board takes its own strip of the atlas
+function planks(THREE, tone) {
+  const P = [], N = [], U = [], C = [], I = [], rnd = lcg(97), LV = 2.4;
+  let last = -1;
+  return {
+    board(b0, bw) { let v; do v = Math.floor(rnd() * 8); while (v === last); last = v; const k = .9 + rnd() * .16; return { v, off: rnd() * LV, b0, bw, tint: [k, k * (.985 + rnd() * .03), k * (.97 + rnd() * .05)] }; },
+    // o: origin; W, L, n: width, length and outward directions (W x L = n); u0-u1 across, y0-ya/yb along (ya at u0, yb at u1)
+    add(o, W, L, n, u0, u1, y0, ya, yb, th, brd, ends) {
+      const at = (w, l, d) => [o.x + W.x * w + L.x * l + n.x * d, o.y + W.y * w + L.y * l + n.y * d, o.z + W.z * w + L.z * l + n.z * d];
+      const uv = (w, l) => [(brd.v + .02 + .96 * Math.min(1, Math.max(0, (w - brd.b0) / brd.bw))) / 8, (l + brd.off) / LV];
+      const face = (pts, dir, shade) => { const k = P.length / 3; for (const [w, l, d] of pts) { P.push(...at(w, l, d)); N.push(dir.x, dir.y, dir.z); U.push(...uv(w, l)); C.push(...brd.tint.map(t => t * shade)); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+      const mW = W.clone().negate(), mL = L.clone().negate();
+      face([[u0, y0, 0], [u1, y0, 0], [u1, yb, 0], [u0, ya, 0]], n, 1);
+      face([[u0, y0, -th], [u0, y0, 0], [u0, ya, 0], [u0, ya, -th]], mW, .6); face([[u1, y0, 0], [u1, y0, -th], [u1, yb, -th], [u1, yb, 0]], W, .6);
+      face([[u0, y0, -th], [u1, y0, -th], [u1, y0, 0], [u0, y0, 0]], mL, .8); face([[u0, ya, 0], [u1, yb, 0], [u1, yb, -th], [u0, ya, -th]], L, .8);
+    },
+    mesh(roughness) {
+      const g = new THREE.BufferGeometry(), c = woodAtlas(tone);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: woodTexture(THREE, c), bumpMap: woodTexture(THREE, c, false), bumpScale: tone === 'bois-brule' ? 3 : 1, vertexColors: true, roughness }));
+      m.castShadow = m.receiveShadow = true; return m;
+    },
+  };
+}
+// flat version for options A and B: the same boards, 125 mm wide with a thin dark joint
+function boardsTexture(THREE, tone) {
+  const c = woodAtlas(tone), g = c.getContext('2d'), bw = c.width / 8;
+  for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(18,13,9,.85)'; g.fillRect(i * bw, 0, 6, c.height); }
+  const t = woodTexture(THREE, c); t.repeat.set(1, 1 / 2.4); return t;
+}
+// extensive green roof: mixed sedums, green with red and yellow patches
+function sedumTexture(THREE) {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), rnd = lcg(5);
+  g.fillStyle = '#6f7a45'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 9000; i++) {
+    const x = rnd() * S, y = rnd() * S, r = 1.5 + rnd() * 4, k = rnd() + .25 * Math.sin(x / S * 6.283 * 2) * Math.sin(y / S * 6.283);
+    g.fillStyle = k < .68 ? `hsl(${70 + rnd() * 28},${26 + rnd() * 22}%,${28 + rnd() * 20}%)` : k < .92 ? `hsl(${8 + rnd() * 14},${28 + rnd() * 18}%,${32 + rnd() * 14}%)` : `hsl(50,45%,${48 + rnd() * 12}%)`;
+    g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  return woodTexture(THREE, c);
 }
 
 </script>
@@ -382,13 +658,14 @@ window.extGo = (param, val) => {
   }
   if (matchMedia('(pointer: coarse)').matches)
     document.getElementById('help').textContent = '1 doigt : tourner · 2 doigts : zoomer et déplacer · ☰ Options en haut à gauche';
-  const cur = { opt, fac: (q.get('fac') || D[0] || '').replace('crepi', 'enduit'), toit: q.get('toit') || D[1], ghost: q.get('ghost') || '0' };
+  const cur = { opt, fac: q.get('fac') || D[0] || '', pose: q.get('pose') || 'ajour', toit: q.get('toit') || D[1], ghost: q.get('ghost') || '0' };
   document.querySelectorAll('[data-ext]').forEach(b => {
     const [k, v] = b.dataset.ext.split(':');
     if (cur[k] === v) b.classList.add('on');
     b.addEventListener('click', () => window.extGo(k, v));
   });
   document.querySelectorAll('[data-for]').forEach(e => { e.style.display = e.dataset.for.split(' ').includes(opt) ? '' : 'none'; });
+  if (!cur.fac.startsWith('bois')) document.getElementById('poseRow').style.display = 'none';
 }
 </script>
 <script type="importmap">
@@ -418,7 +695,7 @@ renderer.toneMappingExposure = 0.85;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 3000);
+const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? 68 : 50, innerWidth / innerHeight, 0.1, 3000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
@@ -1265,7 +1542,7 @@ async function build() {
   // concrete slab path between the two gravel areas, from the entry steps to the gate (plan de masse)
   gpoly([[.95, .95], [2.33, .95], [2.33, gateZ], [.95, gateZ]], M.concrete, .034);
   gpoly([[xW - .75, zR + .3], [xW, zR + .3], [xW, -.2], [xW - .75, -.2]], M.soil, .03);    // bed along the west facade
-  box(house, M.plinth, .16, .3, -zR - .4, xW - .8, .15, zR / 2 + .05);               // low meulière edging
+  boxUV(box(house, M.plinth, .16, .3, -zR - .4, xW - .8, .15, zR / 2 + .05).geometry, .16, .3, -zR - .4);               // low meulière edging
 
   const bushAt = (x, z, r, sy = .8, mat = M.bush, sx = 1) => {
     const m = shadowed(new THREE.Mesh(blobGeometry(r, 3, .18, 2.2, sx, sy, 1, x * 1.3 + z), mat));
@@ -1624,10 +1901,10 @@ const VIEWS = {
   aerienB: () => [Hc(-20.0, 15.0, -17.0), Hc(-6.5, 1.0, -4.5)],
   sudOuestB: () => [Hc(-15.3, 1.7, 0.9), Hc(-6.8, 2.2, -4.6)],
   lienB: () => [Hc(-12.8, 1.6, -10.9), Hc(-5.8, 1.9, -4.5)],
-  pfC: () => [Hc(-9.0, 1.7, -6.2), Hc(-3.3, 1.4, -10.8)],
+  pfC: () => [Hc(-8.7, 2.0, -7.2), Hc(-3.3, 1.25, -9.65)],
   fondC: () => [Hc(-5.5, 1.7, -16.6), Hc(0.3, 1.5, -10.8)],
   ouestC: () => [Hc(-9.5, 1.7, -12.0), Hc(1.0, 1.8, -10.9)],
-  aerienC: () => [Hc(-9.0, 11.0, -21.0), Hc(0.8, 1.6, -11.0)],
+  aerienC: () => [Hc(-9.5, 7.8, -7.0), Hc(-1.2, 1.6, -10.6)],
   front:  () => [Hc(-0.4, 3.2, 13.5), Hc(0.2, 3.4, -2.5)],
   gate:   () => [Hc(0.9, 1.6, 12.0), Hc(0.8, 2.4, 0)],
   entry:  () => [Hc(0.2, 1.5, 5.2), Hc(3.0, 1.3, 0)],
@@ -1653,7 +1930,7 @@ if (params.get('cam')) { const c = params.get('cam').split(',').map(Number); cam
 else if (!params.get('view')) { const f = {"A": "jardinA", "B": "aerienB", "C": "pfC"}[window.EXT_OPT]; if (f) goTo(f, true); }
 window.__cam = () => { const p = W.house.worldToLocal(camera.position.clone()), t = W.house.worldToLocal(controls.target.clone()); return [p.x, p.y, p.z, t.x, t.y, t.z].map(v => v.toFixed(2)).join(','); };
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 68 : 50; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
 });
 document.getElementById('loading').style.display = 'none';
 renderer.setAnimationLoop(now => {
