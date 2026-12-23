@@ -1,10 +1,16 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chantier 3D – extension nord, 7 rue du Clos Fontange</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:14px/1.4 "Segoe UI",Arial,sans-serif;color:#2d3436;background:#eef1f2}
 canvas{display:block}
-#ui{position:fixed;left:14px;top:14px;bottom:14px;width:330px;background:rgba(255,255,255,.95);border-radius:10px;box-shadow:0 4px 22px rgba(0,0,0,.16);padding:14px 16px;overflow:auto}
+#ui{position:fixed;left:14px;top:14px;bottom:14px;width:330px;background:rgba(255,255,255,.95);border-radius:10px;box-shadow:0 4px 22px rgba(0,0,0,.16);display:flex;flex-direction:column;overflow:hidden}
+#ui.ferme{bottom:auto}#ui.ferme #corps{display:none}
+#corps{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px 14px}
+#bar{flex:none;display:flex;gap:6px;padding:7px;align-items:stretch;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}#ui:not(.ferme) #bar{border-bottom:1px solid #e2dbcd}
+#bar button{border:0;border-radius:8px;font:inherit;cursor:pointer;min-height:40px;touch-action:none;-webkit-tap-highlight-color:transparent;color:inherit}#bar .fl{width:42px;background:#f3eee6;font-size:22px;line-height:1}
+#tog{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#2d3436;color:#fff!important;padding:0 12px;text-align:left}#tog b{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;font-weight:600}#tog span{flex:none;font-size:13px;font-weight:700;color:#ffc9b6}
+#bar button:focus-visible{outline:3px solid #e98a1f;outline-offset:1px}.mob{display:none}
 h1{font-size:17px;margin:0 0 2px}h2{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#b5523b;margin:13px 0 5px}
 .sub{color:#636e72;font-size:12.5px}
 #steps button{display:flex;gap:9px;width:100%;text-align:left;border:0;background:none;padding:4px 6px;border-radius:6px;font:inherit;cursor:pointer;align-items:center}
@@ -19,10 +25,21 @@ label.r{display:block;margin:5px 0;font-size:13px}input[type=range]{width:100%;a
 .lab.w{border-color:#c0392b;color:#c0392b}
 #labs svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;background:#eef1f2}
-@media(max-width:700px){#ui{top:auto;width:auto;right:14px;height:44vh}}
+/* phone held upright: sheet at the bottom, within reach of the thumb */
+@media(max-width:700px){
+#ui,#ui.ferme{top:auto;left:8px;right:8px;width:auto;bottom:calc(8px + env(safe-area-inset-bottom));border-radius:14px}#ui{height:56vh;height:56dvh}#ui.ferme{height:auto}
+#bar{padding:15px 8px 8px}#bar::before{content:"";position:absolute;top:6px;left:50%;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:#b9b2a5}
+}
+/* phone held sideways: narrower side panel */
+@media(max-height:500px) and (min-width:701px){#ui{left:calc(8px + env(safe-area-inset-left));top:8px;bottom:8px;width:300px}}
+@media(max-width:700px),(max-height:500px){
+#bar button{min-height:48px}#bar .fl{width:50px}.mob{display:block}.ordi{display:none}.lab{font-size:11px;padding:1px 5px}
+#steps button{min-height:44px}label.c{min-height:42px;gap:10px}label.c input{width:20px;height:20px}.row button{min-height:44px}input[type=range]{height:34px}
+}
 </style></head><body>
 <div id="labs"><svg></svg></div>
-<div id="ui"><h1>Chantier de l'extension nord</h1><div class="sub">Option C · bardage mélèze · 11 étapes</div>
+<div id="ui"><div id="bar"><button class="fl" id="avant" aria-label="Étape précédente">‹</button><button id="tog" aria-expanded="true" aria-controls="corps"><b id="titre"></b><span id="mot">Fermer</span></button><button class="fl" id="apres" aria-label="Étape suivante">›</button></div>
+<div id="corps"><h1>Chantier de l'extension nord</h1><div class="sub">Option C · bardage mélèze · 11 étapes</div>
 <h2>Étapes</h2><div id="steps"></div><div class="row"><button id="prev">Précédente</button><button id="play">Lecture</button><button id="next">Suivante</button></div>
 <h2>Cette étape</h2><div id="info"></div>
 <h2>Afficher</h2><div id="lays"></div>
@@ -32,7 +49,7 @@ label.r{display:block;margin:5px 0;font-size:13px}input[type=range]{width:100%;a
 <label class="r">Coupe depuis le jardin (nord) <input id="cn" type="range" min="0" max="1" step=".005" value="0"></label>
 <label class="r">Coupe depuis l'ouest <input id="cw" type="range" min="0" max="1" step=".005" value="0"></label>
 <div class="row"><button id="v0">Vue de l'étape</button><button id="v1">Dessus</button><button id="v2">Sous-sol</button></div>
-<p class="sub">Glisser pour tourner, molette pour zoomer, clic droit pour déplacer. Les profondeurs de sol, les racines et les réseaux existants sont des hypothèses à vérifier sur place.</p></div>
+<p class="sub"><span class="ordi">Glisser pour tourner, molette pour zoomer, clic droit pour déplacer.</span><span class="mob">Un doigt pour tourner, deux doigts pour zoomer et déplacer. Toucher la maquette ferme le menu.</span> Les profondeurs de sol, les racines et les réseaux existants sont des hypothèses à vérifier sur place.</p></div></div>
 <div id="wait">Chargement du chantier…</div>
 <script>// Tree generator shared by maison_3d_extensions.html and editeur_arbres.html (classic script: window.ARBRES).
 // A tree is a plain object: { id, nom, type, x, y (plan metres), h (total height, m), tronc (trunk diameter, cm),
@@ -667,26 +684,39 @@ function maj() {
   feuil.visible = on.arbres && on.feuilles; souches.visible = !on.arbres; for (const [o, [a, b]] of fant) { o.material = on.fantome ? b : a; o.castShadow = !on.fantome; for (const c of o.children) c.visible = !on.fantome || true; }
   pelouse.opacity = on.terrain ? .22 : 1; pelouse.depthWrite = !on.terrain;
   document.querySelectorAll('#steps button').forEach((b, i) => b.classList.toggle('on', i === ph - 1)); document.querySelectorAll('[data-l]').forEach(c => c.checked = on[c.dataset.l]);
-  const p = D.PHASES[ph - 1]; $('info').innerHTML = `${p[2]}<br><b class="s">Point d'arrêt :</b> ${p[3]}.`; $('ecl').value = ecl; $('cn').value = cn; $('cw').value = cw;
+  const p = D.PHASES[ph - 1]; $('titre').textContent = `${ph}. ${p[0]}`; $('info').innerHTML = `${p[2]}<br><b class="s">Point d'arrêt :</b> ${p[3]}.`; $('ecl').value = ecl; $('cn').value = cn; $('cw').value = cw;
 }
 function etape(n, cam = true) { ph = n; for (const k in on) on[k] = true; on.fantome = false; for (const k of CACHE[n] || []) on[k] = false; if (n === 3 || n === 9 || n === 10) on.fantome = true; if (cam) vue(...D.PHASES[n - 1][4]); maj(); }
-function vue(a, b) { const m = innerWidth / innerHeight < 1.2 ? 1.45 : 1; controls.target.copy(V(...b)); camera.position.copy(V(...a)).sub(controls.target).multiplyScalar(m).add(controls.target); controls.update(); }
+function vue(a, b) { const r = innerWidth / innerHeight, m = r < 1.2 ? Math.min(1.8, Math.max(1.45, 1 / r)) : 1; controls.target.copy(V(...b)); camera.position.copy(V(...a)).sub(controls.target).multiplyScalar(m).add(controls.target); controls.update(); }
 $('steps').innerHTML = D.PHASES.map((p, i) => `<button data-i="${i + 1}"><i>${i + 1}</i>${p[0]}<small>${i ? 'S' + (p[1][0] + 1) + '–' + p[1][1] : 'avant'}</small></button>`).join('');
-$('steps').onclick = e => { const b = e.target.closest('button'); if (b) etape(+b.dataset.i); };
+$('steps').onclick = e => { const b = e.target.closest('button'); if (b) { etape(+b.dataset.i); if (mobile()) menu(false); } };
 $('lays').innerHTML = Object.entries(LAYS).map(([k, v]) => `<label class="c"><input type="checkbox" data-l="${k}">${v}</label>`).join(''); $('nets').innerHTML = Object.entries(D.NETS).map(([k, v]) => `<label class="c"><input type="checkbox" data-l="net_${k}"><i style="background:${v[1]}"></i>${v[0]}</label>`).join('');
 $('ui').addEventListener('change', e => { if (e.target.dataset.l) { on[e.target.dataset.l] = e.target.checked; maj(); } });
 $('ecl').oninput = e => { ecl = +e.target.value; maj(); }; $('cn').oninput = e => { cn = +e.target.value; maj(); }; $('cw').oninput = e => { cw = +e.target.value; maj(); };
-let jeu = null; $('prev').onclick = () => etape(ph > 1 ? ph - 1 : N); $('next').onclick = () => etape(ph < N ? ph + 1 : 1); $('play').onclick = () => { if (jeu) { clearInterval(jeu); jeu = null; $('play').textContent = 'Lecture'; } else { etape(1); jeu = setInterval(() => ph < N ? etape(ph + 1) : $('play').click(), 3500); $('play').textContent = 'Pause'; } };
+let jeu = null; $('prev').onclick = () => etape(ph > 1 ? ph - 1 : N); $('next').onclick = () => etape(ph < N ? ph + 1 : 1); $('play').onclick = () => { if (jeu) { clearInterval(jeu); jeu = null; $('play').textContent = 'Lecture'; } else { etape(1); if (mobile()) menu(false); jeu = setInterval(() => ph < N ? etape(ph + 1) : $('play').click(), 3500); $('play').textContent = 'Pause'; } };
+// menu: opens and closes with a tap on the bar, a swipe on the bar, Escape, or (phone) a tap on the model
+const mobile = () => matchMedia('(max-width:700px),(max-height:500px)').matches, bas = () => innerWidth <= 700, ouvert = () => !$('ui').classList.contains('ferme');
+function menu(o) { $('ui').classList.toggle('ferme', !o); $('tog').setAttribute('aria-expanded', o); $('mot').textContent = o ? 'Fermer' : 'Menu'; }
+let y0 = null, glisse = false;
+$('bar').addEventListener('pointerdown', e => { y0 = e.clientY; glisse = false; });
+addEventListener('pointermove', e => { if (y0 === null || glisse || !bas()) return; const d = e.clientY - y0; if (Math.abs(d) > 24) { glisse = true; menu(d < 0); } });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { y0 = null; });
+$('bar').addEventListener('click', e => { if (glisse) { glisse = false; return; } const b = e.target.closest('button'); if (!b || b.id === 'tog') return menu(!ouvert()); if (jeu) $('play').click(); $(b.id === 'avant' ? 'prev' : 'next').click(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+let tap = null; renderer.domElement.addEventListener('pointerdown', e => { tap = e.isPrimary ? [e.clientX, e.clientY, e.timeStamp] : null; });
+renderer.domElement.addEventListener('pointerup', e => { if (tap && mobile() && ouvert() && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 8 && e.timeStamp - tap[2] < 500) menu(false); tap = null; });
+menu(Q.get('ui') === '1' || !mobile());
 $('v0').onclick = () => vue(...D.PHASES[ph - 1][4]); $('v1').onclick = () => vue([3.3, 15, 1.2], [3.3, 0, 1.19]); $('v2').onclick = () => { on.terrain = on.racines = on.fantome = true; on.feuilles = false; maj(); vue([-6.5, -.6, 11], [3.2, -2.4, 1]); };
 etape(ph); for (const k of (Q.get('off') || '').split(',')) if (k) on[k] = false; for (const k of (Q.get('on') || '').split(',')) if (k) on[k] = true;
 if (Q.get('ui') === '0') $('ui').style.display = 'none'; if (Q.get('lab') === '0') on.etiquettes = false;
 if (Q.get('cam')) { const c = Q.get('cam').split(',').map(Number); vue(c.slice(0, 3), c.slice(3)); } if (Q.get('fov')) { camera.fov = +Q.get('fov'); camera.updateProjectionMatrix(); }
 if (Q.get('mois')) jardin.forEach(a => a.mois(+Q.get('mois'))); maj();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-// the panel covers the left part: shift the picture
-function cadre() { const w = $('ui').style.display === 'none' || innerWidth < 700 ? 0 : 340; camera.setViewOffset(innerWidth, innerHeight, -w / 2, 0, innerWidth, innerHeight); }
+// part of the screen covered by the panel [left, bottom]: the picture is centred in what remains
+const masque = () => { const e = $('ui'); if (e.style.display === 'none') return [0, 0]; const q = e.getBoundingClientRect(); return bas() ? [0, innerHeight - q.top] : ouvert() ? [q.right + 6, 0] : [0, 0]; };
+let mk = [0, 0]; function cadre() { mk = masque(); camera.setViewOffset(innerWidth, innerHeight, -mk[0] / 2, mk[1] / 2, innerWidth, innerHeight); }
 const v3 = new THREE.Vector3();
 function boucle() { requestAnimationFrame(boucle); controls.update(); cadre(); renderer.render(scene, camera);
-  LABS.forEach((l, i) => { const [d, n] = divs[i], v = on.etiquettes && ph >= l[0] && ph <= l[1] && ecl < .05; d.style.display = n.style.display = v ? '' : 'none'; if (!v) return; v3.copy(V(...l[3])).project(camera); const x = (v3.x + 1) / 2 * innerWidth, yy = (1 - v3.y) / 2 * innerHeight, k = innerHeight / 860; let X = x + l[4][0] * k, Y1 = yy + l[4][1] * k; const w = d.offsetWidth / 2 + 6; X = Math.max(w + ($('ui').style.display === 'none' ? 0 : 350), Math.min(innerWidth - w, X)); Y1 = Math.max(16, Math.min(innerHeight - 16, Y1)); d.style.left = X + 'px'; d.style.top = Y1 + 'px'; n.setAttribute('x1', x); n.setAttribute('y1', yy); n.setAttribute('x2', X); n.setAttribute('y2', Y1); }); }
+  LABS.forEach((l, i) => { const [d, n] = divs[i], v = on.etiquettes && ph >= l[0] && ph <= l[1] && ecl < .05; d.style.display = n.style.display = v ? '' : 'none'; if (!v) return; v3.copy(V(...l[3])).project(camera); const x = (v3.x + 1) / 2 * innerWidth, yy = (1 - v3.y) / 2 * innerHeight, k = innerHeight / 860; let X = x + l[4][0] * k, Y1 = yy + l[4][1] * k; const w = d.offsetWidth / 2 + 6; X = Math.max(w + mk[0], Math.min(innerWidth - w, X)); Y1 = Math.max(16, Math.min(innerHeight - 16 - mk[1], Y1)); d.style.left = X + 'px'; d.style.top = Y1 + 'px'; n.setAttribute('x1', x); n.setAttribute('y1', yy); n.setAttribute('x2', X); n.setAttribute('y2', Y1); }); }
 $('wait').remove(); boucle(); window.CHANTIER = { on, maj, etape, parts, scene };
 </script></body></html>
