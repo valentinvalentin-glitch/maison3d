@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chantier 3D – extension nord, 7 rue du Clos Fontange</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:14px/1.4 "Segoe UI",Arial,sans-serif;color:#2d3436;background:#eef1f2}
+canvas{display:block}
+#ui{position:fixed;left:14px;top:14px;bottom:14px;width:330px;background:rgba(255,255,255,.95);border-radius:10px;box-shadow:0 4px 22px rgba(0,0,0,.16);padding:14px 16px;overflow:auto}
+h1{font-size:17px;margin:0 0 2px}h2{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#b5523b;margin:13px 0 5px}
+.sub{color:#636e72;font-size:12.5px}
+#steps button{display:flex;gap:9px;width:100%;text-align:left;border:0;background:none;padding:4px 6px;border-radius:6px;font:inherit;cursor:pointer;align-items:center}
+#steps button:hover{background:#f3eee6}#steps button.on{background:#2d3436;color:#fff}
+#steps i{flex:none;width:21px;height:21px;border-radius:50%;background:#b5523b;color:#fff;font:700 12px/21px "Segoe UI";text-align:center}
+#steps small{margin-left:auto;opacity:.65;white-space:nowrap}
+#info{background:#faf8f4;border:1px solid #e2dbcd;border-radius:8px;padding:9px 11px;font-size:13px}#info b.s{color:#b5523b}
+label.c{display:flex;gap:7px;align-items:center;padding:1.5px 0;cursor:pointer}label.c i{width:12px;height:12px;border-radius:3px;flex:none}
+label.r{display:block;margin:5px 0;font-size:13px}input[type=range]{width:100%;accent-color:#b5523b}
+.row{display:flex;gap:7px;margin-top:8px}.row button{flex:1;border:1px solid #cfc7b8;background:#fff;border-radius:7px;padding:6px;font:inherit;cursor:pointer}.row button:hover{background:#f3eee6}
+.lab{position:fixed;transform:translate(-50%,-50%);background:rgba(255,255,255,.94);border:1px solid #2d3436;border-radius:5px;padding:2px 7px;font-size:12.5px;font-weight:600;white-space:nowrap;pointer-events:none}
+.lab.w{border-color:#c0392b;color:#c0392b}
+#labs svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;background:#eef1f2}
+@media(max-width:700px){#ui{top:auto;width:auto;right:14px;height:44vh}}
+</style></head><body>
+<div id="labs"><svg></svg></div>
+<div id="ui"><h1>Chantier de l'extension nord</h1><div class="sub">Option C · bardage mélèze · 11 étapes</div>
+<h2>Étapes</h2><div id="steps"></div><div class="row"><button id="prev">Précédente</button><button id="play">Lecture</button><button id="next">Suivante</button></div>
+<h2>Cette étape</h2><div id="info"></div>
+<h2>Afficher</h2><div id="lays"></div>
+<h2>Réseaux</h2><div id="nets"></div>
+<h2>Explorer</h2>
+<label class="r">Vue éclatée <input id="ecl" type="range" min="0" max="1" step=".01" value="0"></label>
+<label class="r">Coupe depuis le jardin (nord) <input id="cn" type="range" min="0" max="1" step=".005" value="0"></label>
+<label class="r">Coupe depuis l'ouest <input id="cw" type="range" min="0" max="1" step=".005" value="0"></label>
+<div class="row"><button id="v0">Vue de l'étape</button><button id="v1">Dessus</button><button id="v2">Sous-sol</button></div>
+<p class="sub">Glisser pour tourner, molette pour zoomer, clic droit pour déplacer. Les profondeurs de sol, les racines et les réseaux existants sont des hypothèses à vérifier sur place.</p></div>
+<div id="wait">Chargement du chantier…</div>
+<script>// Tree generator shared by maison_3d_extensions.html and editeur_arbres.html (classic script: window.ARBRES).
+// A tree is a plain object: { id, nom, type, x, y (plan metres), h (total height, m), tronc (trunk diameter, cm),
+//   couronne (crown diameter, m), base (height of the first branches, m), feuillage: 'caduc' | 'persistant', densite, tordu (0-1),
+//   troncs (number of stems), taille: 'libre' | 'tetard', incl (lean, deg), dir (lean direction, deg clockwise from north),
+//   lierre, tuteurs, massif (stone-edged bed), graine (seed), L and angle (hedges only: length in m, deg counter-clockwise from east) }
+// Branches are grown by space colonisation inside the outline of the species; limb thickness follows the pipe model.
+window.ARBRES = (() => {
+  // crown outlines: relative radius along the crown height (0 = lowest branches, 1 = top)
+  const PROFILS = {
+    rond: [.5, .82, .97, 1, .93, .76, .45, .08], ovale: [.55, .88, 1, .97, .86, .68, .42, .06],
+    conique: [.72, .97, 1, .88, .7, .5, .28, .04], parasol: [.05, .2, .48, .8, 1, .97, .72, .3],
+    vase: [.14, .34, .56, .76, .92, 1, .84, .4], etale: [.6, .95, 1, 1, .92, .76, .52, .18], colonne: [.5, .85, 1, .96, .8, .6, .38, .06],
+  };
+  const E = {
+    tilleul: { nom: 'Tilleul', profil: 'ovale', feuille: 'coeur', ecorce: ['fissure', '#6b6255', '#453d33'], rameau: '#5b4a3a', carte: 1,
+      ete: ['#4f7a2c', '#7fa144'], printemps: ['#8dbb4a', '#a9cf62'], automne: ['#d9b13a', '#b98a2c'],
+      def: { h: 6, tronc: 47, couronne: 5.2, base: 2, densite: 1, tordu: .12, taille: 'tetard' } },
+    figuier: { nom: 'Figuier', profil: 'etale', feuille: 'lobee', ecorce: ['lisse', '#9a9385', '#726b5e'], rameau: '#8b8474', carte: 1.15, bosses: .2,
+      ete: ['#4a7431', '#78994a'], printemps: ['#86b24c', '#a3c765'], automne: ['#cdb23e', '#9d9a3c'], fruits: { mois: [7, 9], couleur: '#5b3f57', r: .024, etire: 1.25, n: 60 },
+      def: { h: 6.5, tronc: 45, couronne: 6.5, base: 1.7, densite: .9, tordu: .8, incl: 12 } },
+    noisetier: { nom: 'Noisetier', profil: 'vase', feuille: 'ronde', ecorce: ['lisse', '#7b6a55', '#57493a'], rameau: '#6d5b47', carte: 1,
+      ete: ['#4c7a2e', '#79a046'], printemps: ['#93bd55', '#aecf6e'], automne: ['#d6b043', '#b98f35'],
+      def: { h: 7.5, tronc: 110, couronne: 7, base: 1.6, densite: 1, tordu: .2, troncs: 22 } },
+    copalme: { nom: "Copalme d'Amérique", profil: 'conique', feuille: 'etoile', ecorce: ['fissure', '#7d756a', '#544c42'], rameau: '#6a5c4e', carte: 1, axe: .97, montant: .85,
+      ete: ['#41702c', '#6c9740'], printemps: ['#82b048', '#a0c862'], automne: ['#a52a22', '#d9772b', '#6c2440'],
+      def: { h: 8.5, tronc: 30, couronne: 6, base: 1.8, densite: .95, tordu: .1 } },
+    albizia: { nom: 'Arbre à soie', profil: 'parasol', feuille: 'plume', ecorce: ['lisse', '#8d8577', '#6c6457'], rameau: '#7c7263', carte: 1.35, tardif: true, plat: true,
+      ete: ['#5d8a3c', '#8bb05a'], printemps: ['#93bd58', '#a8cc6c'], automne: ['#c9b04a', '#a9a04a'], gousses: ['#8b7352', '#6d5840', '#a08a66'], fleurs: { mois: [6, 8], couleur: '#f0889f', coeur: '#fff1ee', forme: 'pompon', n: .3, haut: true, t: .7 },
+      def: { h: 6, tronc: 28, couronne: 7, base: 1.7, densite: .85, tordu: .5, incl: 6 } },
+    pommier: { nom: 'Pommier', profil: 'rond', feuille: 'ovale', ecorce: ['ecaille', '#7c6e60', '#544a40'], rameau: '#6e4f43', carte: 1,
+      ete: ['#4d7a33', '#7da152'], printemps: ['#93bb58', '#a9cb70'], automne: ['#cfae45', '#a98a3a'], fleurs: { mois: [4, 4], couleur: '#fbe3e6', coeur: '#f3b9c4', forme: 'corolle', n: .8, t: .75 },
+      fruits: { mois: [8, 10], couleur: '#b7312a', r: .038, etire: .92, n: 90 }, def: { h: 4, tronc: 18, couronne: 4, base: 1.3, densite: 1, tordu: .5 } },
+    poirier: { nom: 'Poirier', profil: 'colonne', feuille: 'ovale', ecorce: ['ecaille', '#6d655b', '#474039'], rameau: '#6b5443', carte: 1, axe: .8, montant: 1.3,
+      ete: ['#3f7030', '#6c9848'], printemps: ['#8ab753', '#a4ca6c'], automne: ['#b9482c', '#d9a03a'], fleurs: { mois: [4, 4], couleur: '#fdfbf6', coeur: '#e9e4c4', forme: 'corolle', n: .8, t: .75 },
+      fruits: { mois: [8, 9], couleur: '#b7b24a', r: .034, etire: 1.4, n: 70 }, def: { h: 5, tronc: 16, couronne: 2.6, base: 1.2, densite: 1, tordu: .15 } },
+    cerisier: { nom: 'Cerisier', profil: 'rond', feuille: 'ovale', ecorce: ['lenticelle', '#75493c', '#4d2f27'], rameau: '#6b3f34', carte: 1.05,
+      ete: ['#437230', '#729a48'], printemps: ['#96b858', '#b0a45c'], automne: ['#cf5a2a', '#e0a13a'], fleurs: { mois: [4, 4], couleur: '#fffafa', coeur: '#f6dfe3', forme: 'corolle', n: 1, t: .8 },
+      fruits: { mois: [6, 6], couleur: '#a3141f', r: .013, etire: 1, n: 260 }, def: { h: 5, tronc: 20, couronne: 4.5, base: 1.4, densite: 1, tordu: .25 } },
+    mirabellier: { nom: 'Mirabellier', profil: 'rond', feuille: 'ovale', ecorce: ['ecaille', '#6c6458', '#423b33'], rameau: '#5f4c40', carte: .95,
+      ete: ['#4b7834', '#7a9f50'], printemps: ['#92ba56', '#a8ca6c'], automne: ['#d4b23f', '#b08a35'], fleurs: { mois: [3, 4], couleur: '#fdfcf8', coeur: '#ece8cd', forme: 'corolle', n: .8, t: .7 },
+      fruits: { mois: [8, 8], couleur: '#e2a92f', r: .016, etire: 1, n: 260 }, def: { h: 5, tronc: 32, couronne: 5, base: 1.8, densite: .9, tordu: .7, incl: 10 } },
+    prunus: { nom: 'Prunus', profil: 'vase', feuille: 'ovale', ecorce: ['lenticelle', '#6f5148', '#46332d'], rameau: '#5d3f38', carte: .95,
+      ete: ['#4a7535', '#769b4e'], printemps: ['#9ab45a', '#b3a868'], automne: ['#c9552d', '#dca040'], fleurs: { mois: [3, 4], couleur: '#f8cdd8', coeur: '#e98fa8', forme: 'corolle', n: 1, t: .8 },
+      def: { h: 5.5, tronc: 13, couronne: 3.2, base: 1.4, densite: .9, tordu: .15 } },
+    prunus_pourpre: { nom: 'Prunus pourpre', profil: 'rond', feuille: 'ovale', ecorce: ['lenticelle', '#5c4640', '#3b2c28'], rameau: '#4c332f', carte: .95,
+      ete: ['#5a2434', '#7d3a48'], printemps: ['#8a3a48', '#a0505a'], automne: ['#7a2a30', '#a5452f'], fleurs: { mois: [3, 4], couleur: '#f8d3dc', coeur: '#e59ab0', forme: 'corolle', n: 1, t: .8 },
+      def: { h: 5, tronc: 16, couronne: 4, base: 1.5, densite: 1, tordu: .2 } },
+    mimosa: { nom: 'Mimosa', profil: 'colonne', feuille: 'plume', ecorce: ['lisse', '#7d796c', '#5a564b'], rameau: '#6f7560', carte: 1.05, persistant: true, axe: .9,
+      ete: ['#54755a', '#7f9c7c'], fleurs: { mois: [1, 3], couleur: '#f4cf2c', coeur: '#ffe45e', forme: 'grappe', n: .9, t: .8 },
+      def: { h: 6, tronc: 12, couronne: 3, base: 1.2, densite: .7, tordu: .3, incl: 4 } },
+    bambou: { nom: 'Bambous (haie)', haie: true, feuille: 'lance', ecorce: ['lisse', '#a5a04a', '#7f8a3c'], rameau: '#97984a', carte: .9, persistant: true, ete: ['#6f9438', '#a9bb55'],
+      def: { h: 3, tronc: 2, couronne: 1.1, base: .5, densite: 1, tordu: .2, L: 5, angle: 0 } },
+    platane: { nom: 'Platane', profil: 'ovale', feuille: 'etoile', ecorce: ['plaque', '#a19a80', '#6f6a55'], rameau: '#7d745e', carte: 1.15,
+      ete: ['#4f7a30', '#7fa34a'], printemps: ['#90b954', '#a9cb6c'], automne: ['#c09a3a', '#9a7030'], def: { h: 10, tronc: 45, couronne: 7, base: 2.6, densite: 1, tordu: .2 } },
+    chene: { nom: 'Chêne', profil: 'rond', feuille: 'lobee', ecorce: ['fissure', '#6f675b', '#403930'], rameau: '#5f5346', carte: .9,
+      ete: ['#41692a', '#6b8f3f'], printemps: ['#93b350', '#b0c868'], automne: ['#a8702e', '#8a5528'], def: { h: 10, tronc: 45, couronne: 8, base: 2.4, densite: 1, tordu: .5 } },
+    bouleau: { nom: 'Bouleau', profil: 'ovale', feuille: 'ronde', ecorce: ['blanche', '#dcd8cf', '#3a3632'], rameau: '#5b463d', carte: .8, axe: .85,
+      ete: ['#5c8a38', '#8cb152'], printemps: ['#9cc65c', '#b4d672'], automne: ['#e0ba3c', '#cfa02f'], def: { h: 9, tronc: 20, couronne: 4, base: 2, densite: .75, tordu: .15 } },
+    olivier: { nom: 'Olivier', profil: 'rond', feuille: 'lance', ecorce: ['fissure', '#8f8878', '#5d574a'], rameau: '#8a8674', carte: .85, persistant: true, bosses: .14,
+      ete: ['#6d8262', '#9aaa8a'], def: { h: 4, tronc: 25, couronne: 3.2, base: 1.2, densite: .9, tordu: .7 } },
+    magnolia: { nom: 'Magnolia persistant', profil: 'ovale', feuille: 'ovale', ecorce: ['lisse', '#7f786c', '#5c564c'], rameau: '#6b5a48', carte: 1.2, persistant: true, axe: .8,
+      ete: ['#2f5a2a', '#5a8040'], fleurs: { mois: [6, 8], couleur: '#fffaf0', coeur: '#f0e3b8', forme: 'corolle', n: .04, t: .9 }, def: { h: 7, tronc: 25, couronne: 4.5, base: 1, densite: 1.1, tordu: .1 } },
+    conifere: { nom: 'Conifère', profil: 'conique', feuille: 'aiguille', ecorce: ['ecaille', '#6e5444', '#453328'], rameau: '#5d4a38', carte: 1.05, persistant: true, axe: .97, plat: true, montant: -.1,
+      ete: ['#2c5236', '#4b7450'], def: { h: 8, tronc: 28, couronne: 4, base: .6, densite: 1.2, tordu: .05 } },
+    feuillu: { nom: 'Autre feuillu', profil: 'rond', feuille: 'ovale', ecorce: ['fissure', '#776d60', '#4e463c'], rameau: '#675a4a', carte: 1,
+      ete: ['#4d7a30', '#7da04a'], printemps: ['#93bd58', '#abcd6e'], automne: ['#cfa23c', '#b0702e'], def: { h: 6, tronc: 22, couronne: 4.5, base: 1.8, densite: 1, tordu: .25 } },
+  };
+
+  const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lcg = s => { s = (Math.abs(Math.round(s)) % 2147483646) + 1; const f = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) f(); return f; };
+  const vec = (x, y, z) => ({ x, y, z }), norm = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return vec(v.x / l, v.y / l, v.z / l); };
+  const profil = (nom, u) => { const p = PROFILS[nom], k = clamp(u, 0, 1) * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)); return p[i] + (p[i + 1] - p[i]) * (k - i); };
+
+  // fills the missing fields with the defaults of the species
+  function normaliser(a) {
+    const type = E[a.type] ? a.type : 'feuillu', sp = E[type];
+    const o = { nom: sp.nom, feuillage: sp.persistant ? 'persistant' : 'caduc', densite: 1, tordu: .2, troncs: 1, taille: 'libre', incl: 0, dir: 0, lierre: false, tuteurs: false, massif: false, graine: 1, ...sp.def, ...a, type };
+    o.h = clamp(+o.h, .8, 30); o.couronne = clamp(+o.couronne, .3, 20); o.base = clamp(+o.base, .1, o.h * .75); o.tronc = clamp(+o.tronc, 1, 250); o.troncs = clamp(Math.round(o.troncs), 1, 40);
+    return o;
+  }
+
+  // ------------------------------------------------------------------ skeleton: nodes { p, parent, r }
+  function squelette(a, sp, rnd) {
+    const N = [], H = a.h, R = a.couronne / 2, B = a.base, Rt = a.tronc / 200, j = a.tordu, D = clamp(H / 36, .045, .25);
+    const li = Math.tan(a.incl * Math.PI / 180), la = a.dir * Math.PI / 180, lean = y => vec(Math.sin(la) * li * y, 0, -Math.cos(la) * li * y);   // north = -z
+    const add = (p, parent, r = 0) => { N.push({ p, parent, r, kids: 0 }); if (parent >= 0) N[parent].kids++; return N.length - 1; };
+    // wandering path going up from a node to a height (or along a direction)
+    const chemin = (from, dir, len, amp, r0 = 0, r1 = 0) => {
+      let i = from, d = norm(dir), n = Math.max(1, Math.round(len / D)), w = vec(rnd() - .5, 0, rnd() - .5);
+      for (let k = 0; k < n; k++) {
+        if (k % 3 === 0) w = vec(rnd() - .5, (rnd() - .5) * .5, rnd() - .5);
+        d = norm(vec(d.x + w.x * amp, d.y + w.y * amp, d.z + w.z * amp)); d = norm(vec(d.x * .85 + dir.x * .15, d.y * .85 + dir.y * .15, d.z * .85 + dir.z * .15));
+        const p = N[i].p, l = len / n; i = add(vec(p.x + d.x * l, p.y + d.y * l, p.z + d.z * l), i, r0 ? r0 + (r1 - r0) * (k + 1) / n : 0);
+      }
+      return i;
+    };
+
+    if (a.taille === 'tetard') {
+      // pollard: short trunk, a few heavy limbs ending in knuckles, a burst of straight young shoots on each
+      const root = add(vec(0, 0, 0), -1, Rt * 1.05), tl = lean(1), top = chemin(root, norm(vec(tl.x, 1, tl.z)), B, j * .25, Rt, Rt * .86), k = clamp(Math.round(3.6 + R * .8), 5, 8);
+      const tetes = [];
+      for (let i = 0; i < k; i++) {
+        const last = i === k - 1, th = i / (k - 1) * TAU + rnd() * .7, el = last ? 1.35 : .55 + rnd() * .45, len = (last ? 1.15 : .75 + rnd() * .45) * Math.min(R * .62, (H - B) * .42), r0 = Rt * (.5 + rnd() * .12);
+        const m = chemin(top, vec(Math.cos(th) * Math.cos(el), Math.sin(el), Math.sin(th) * Math.cos(el)), len * .55, .5 + j * .4, r0, r0 * .72); N[m].r = r0 * 1.05; tetes.push([m, .45]);
+        const e = chemin(m, vec(Math.cos(th + .3) * Math.cos(el + .2), Math.sin(el + .2), Math.sin(th + .3) * Math.cos(el + .2)), len * .55, .6 + j * .4, r0 * .68, r0 * .56); N[e].r = r0 * .98; tetes.push([e, 1]);
+      }
+      const c = vec(0, B + (H - B) * .42, 0);
+      for (const [t, w] of tetes) for (let i = 0, n = Math.round((26 + rnd() * 10) * w); i < n; i++) {
+        const p = N[t].p, out = norm(vec(p.x - c.x, (p.y - c.y) * .7 + .35, p.z - c.z)), d = norm(vec(out.x + (rnd() - .5) * 1.7, out.y + (rnd() - .25) * 1.3, out.z + (rnd() - .5) * 1.7));
+        if (d.y < -.25) continue;
+        let len = .3; for (; len < 4; len += .15) { const q = vec(p.x + d.x * len, p.y + d.y * len, p.z + d.z * len); if (Math.hypot(q.x, q.z) / R > profil(sp.profil, (q.y - B * .9) / (H - B * .9)) || q.y > H * .99) break; }
+        chemin(t, d, Math.max(.35, len * (.55 + rnd() * .45)), .16, .011 + rnd() * .006, .0025);
+      }
+      return { N, D, fixe: true };
+    }
+
+    // attraction points inside the crown outline, with uneven lobes so that no two trees are alike
+    const pts = [], lob = [0, 1, 2, 3].map(() => rnd() * TAU), nA = Math.round(clamp(200 + 105 * R * R * Math.sqrt(H - B), 170, 2300) * (sp.axe ? 1.1 : 1)), multi = a.troncs > 1;
+    const cone = sp.profil === 'vase' && multi;
+    while (pts.length < nA) {
+      const u = rnd(), th = rnd() * TAU, lobe = 1 + .13 * Math.sin(2 * th + lob[0] + u * 3) + .1 * Math.sin(3 * th + lob[1] - u * 5), pr = profil(sp.profil, u);
+      if (rnd() > .25 + .75 * pr) continue;
+      const rr = R * pr * lobe * Math.pow(rnd(), sp.plat ? .5 : .42), y = B + (H - B) * u * (.985 + .015 * Math.sin(th * 3 + lob[2])), l = lean(y);
+      pts.push({ x: rr * Math.cos(th) + l.x, y: y - (sp.profil === 'parasol' ? rr * rr / R * .12 : 0), z: rr * Math.sin(th) + l.z, near: -1, d: 1e9 });
+    }
+    const pas = D * 1.0, kill = D * 1.75;
+    const l1 = lean(1);
+    if (multi) {
+      for (let i = 0; i < a.troncs; i++) {
+        const th = i * 2.39996 + rnd() * .4, q = Math.sqrt((i + .5) / a.troncs), r0 = Rt * .78 * q, s = q * (R * .62) / H;
+        const b = add(vec(r0 * Math.cos(th), 0, r0 * Math.sin(th)), -1);
+        chemin(b, norm(vec(Math.cos(th) * s + l1.x, 1, Math.sin(th) * s + l1.z)), Math.max(B, (H - B) * (cone ? .38 : .2)) * (.85 + rnd() * .3), .06 + j * .35);
+      }
+    } else {
+      const b = add(vec(0, 0, 0), -1), len = sp.axe ? B + (H - B) * (sp.axe - .12) : B;
+      chemin(b, norm(vec(l1.x, 1, l1.z)), len / Math.max(.7, Math.cos(a.incl * Math.PI / 180)), sp.axe ? .05 + j * .25 : .1 + j * .55);
+      if (sp.axe) {
+        // laterals rising around the leader, shorter towards the top
+        const tige = N.length, up = sp.montant ?? .8; let g = rnd() * TAU, y0 = B * .98;
+        for (let i = 1; i < tige; i++) {
+          if (N[i].p.y < y0) continue; y0 += (H - B) / clamp((H - B) * 3.6, 7, 22);
+          const u = (N[i].p.y - B) / (H - B), l = R * profil(sp.profil, clamp(u + .12, 0, 1)) * (.5 + rnd() * .2), e = up * (.8 + rnd() * .4); g += 2.4 + rnd() * .5;
+          chemin(i, vec(Math.cos(g), e, Math.sin(g)), l * Math.hypot(1, e * .6), .12 + j * .4);
+        }
+      }
+    }
+    let from = 0; const mont = sp.axe ? .1 : .45;
+    for (let it = 0; it < 140 && pts.length > nA * .03; it++) {
+      for (const q of pts) for (let i = from; i < N.length; i++) { const p = N[i].p, hd = it ? 0 : Math.hypot(q.x - p.x, q.z - p.z) * mont, d = (q.x - p.x) ** 2 + (q.y - p.y - hd) ** 2 + (q.z - p.z) ** 2 - hd * hd * .5, low = !multi && p.y < B * .82 ? 4 : 1; if (d * low < q.d) { q.d = d * low; q.near = i; } }
+      from = N.length;
+      const acc = new Map();
+      for (const q of pts) { const p = N[q.near].p, v = norm(vec(q.x - p.x, q.y - p.y, q.z - p.z)), s = acc.get(q.near) || vec(0, 0, 0); s.x += v.x; s.y += v.y; s.z += v.z; acc.set(q.near, s); }
+      for (const [i, s] of acc) {
+        if (N[i].kids > 4) continue;
+        const v = norm(s), w = .16 + j * .55, d = norm(vec(v.x + (rnd() - .5) * w, v.y + (rnd() - .5) * w + (sp.plat ? -.02 : .06), v.z + (rnd() - .5) * w)), p = N[i].p;
+        add(vec(p.x + d.x * pas, p.y + d.y * pas, p.z + d.z * pas), i);
+      }
+      if (N.length === from || N.length > 8000) break;
+      for (let k = pts.length - 1; k >= 0; k--) { const q = pts[k]; for (let i = from; i < N.length; i++) { const p = N[i].p; if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2 < kill * kill) { pts[k] = pts[pts.length - 1]; pts.pop(); break; } } }
+    }
+    // twigs at every tip, for a fine outline in winter
+    for (let i = 0, n = N.length; i < n; i++) if (!N[i].kids && N[i].parent >= 0) {
+      const p = N[i].p, q = N[N[i].parent].p, v = norm(vec(p.x - q.x, p.y - q.y, p.z - q.z));
+      for (let k = 0; k < 3; k++) { const d = norm(vec(v.x + (rnd() - .5) * 1.3, v.y + (rnd() - .35) * 1.1, v.z + (rnd() - .5) * 1.3)), l = D * (.8 + rnd()); add(vec(p.x + d.x * l, p.y + d.y * l, p.z + d.z * l), i); }
+    }
+    // pipe model
+    const e = 2.15, r0 = clamp(Rt * .02, .0018, .0045), S = new Float64Array(N.length);
+    for (let i = N.length - 1; i >= 0; i--) { if (!S[i]) S[i] = r0 ** e; if (N[i].parent >= 0) S[N[i].parent] += S[i]; N[i].r = S[i] ** (1 / e); }
+    const cible = multi ? Rt * .5 / Math.sqrt(a.troncs) * 1.05 : Rt;
+    let rac = 0; for (const n of N) if (n.parent < 0) rac = Math.max(rac, n.r);
+    for (const n of N) n.r = r0 + (n.r - r0) * Math.max(0, cible - r0) / Math.max(1e-6, rac - r0) * 1;
+    return { N, D, fixe: false };
+  }
+
+  // ------------------------------------------------------------------ pruning
+  // lim: { t: [x, z] unit vector pointing away from the building, place(x, z): metres left before the pruning line }.
+  // What is far beyond the line is cut off, the rest of that side is drawn back (branches trained upright), and the cuts send out young shoots.
+  function tailler(sk, a, lim, rnd) {
+    const { N } = sk, [tx, tz] = lim.t, ordre = new Int32Array(N.length).fill(-1), M = [], rejets = []; let touche = false;
+    N.forEach((n, i) => {
+      if (n.parent >= 0 && ordre[n.parent] < 0) return;
+      const v = -(n.p.x * tx + n.p.z * tz), u = clamp((n.p.y - a.base) / (a.h - a.base), 0, 1);   // v: metres from the trunk towards the building
+      const L = Math.max(.12, lim.place(n.p.x, n.p.z) + v - .2 - .3 * u * u - .1 * (1 + Math.sin(n.p.y * 2.3 + (n.p.x * tz - n.p.z * tx) * 1.7))), k = L * .45, q = { ...n, p: { ...n.p }, kids: 0 };
+      if (v > L + 1.0 && n.parent >= 0) { touche = true; const m = M[ordre[n.parent]]; if (m.p.y > a.base * .7) rejets.push(ordre[n.parent]); return; }
+      if (v > k) { const w = k + (L - k) * (1 - Math.exp(-(v - k) / (L - k))), d = v - w; q.p.x += tx * d; q.p.z += tz * d; q.p.y += Math.min(d * .12, a.h * .97 - n.p.y > 0 ? a.h * .97 - n.p.y : 0); if (d > .05) touche = true; }
+      q.parent = n.parent < 0 ? -1 : ordre[n.parent]; ordre[i] = M.push(q) - 1; if (q.parent >= 0) M[q.parent].kids++;
+    });
+    if (!touche) return false;
+    for (const i of new Set(rejets)) for (let k = 0; k < 3; k++) {
+      let par = i; const d = norm(vec((rnd() - .5) * 1.3 + tx * .35, .75 + rnd() * .5, (rnd() - .5) * 1.3 + tz * .35)), l = .12 + rnd() * .1;
+      for (let j = 0; j < 3; j++) { const p = M[par].p, q = vec(p.x + d.x * l, Math.min(p.y + d.y * l, a.h), p.z + d.z * l); if (lim.place(q.x, q.z) < .12) break; M[par].kids++; par = M.push({ p: q, parent: par, r: .006 - j * .0015, kids: 0 }) - 1; }
+    }
+    sk.N = M; return true;
+  }
+
+  // ------------------------------------------------------------------ limbs swept along the skeleton
+  function tubes(THREE, sk, a, sp, rnd) {
+    const { N } = sk, P = [], NO = [], U = [], C = [], I = [], best = new Int32Array(N.length).fill(-1), Rt = a.tronc / 200;
+    N.forEach((n, i) => { if (n.parent >= 0 && (best[n.parent] < 0 || n.r > N[best[n.parent]].r)) best[n.parent] = i; });
+    const cE = new THREE.Color(0xffffff), cR = new THREE.Color(sp.rameau), cB = new THREE.Color(sp.ecorce[1]), bos = sp.bosses || (a.taille === 'tetard' ? .16 : .035), ph = [rnd() * 9, rnd() * 9, rnd() * 9];
+    const tint = new THREE.Color(cR.r / Math.max(.02, cB.r), cR.g / Math.max(.02, cB.g), cR.b / Math.max(.02, cB.b));
+    const starts = []; N.forEach((n, i) => { if (n.parent < 0 || best[n.parent] !== i) starts.push(i); });
+    for (const s of starts) {
+      const ch = []; if (N[s].parent >= 0) ch.push(N[s].parent); for (let i = s; i >= 0; i = best[i]) ch.push(i);
+      if (ch.length < 2) continue;
+      const pos = ch.map(i => new THREE.Vector3(N[i].p.x, N[i].p.y, N[i].p.z)), rad = ch.map((i, k) => k === 0 && N[s].parent >= 0 ? Math.min(N[ch[1]].r * 1.12, N[i].r) : N[i].r);
+      for (let it = 0; it < 2; it++) for (let k = 1; k < pos.length - 1; k++) pos[k].lerp(pos[k - 1].clone().add(pos[k + 1]).multiplyScalar(.5), .4);
+      const rm = Math.max(...rad), sg = rm > .16 ? 14 : rm > .07 ? 10 : rm > .03 ? 7 : rm > .012 ? 5 : 3, turns = Math.max(1, Math.round(TAU * rm / .55)), base = P.length / 3;
+      let nx = null, len = 0;
+      for (let k = 0; k < pos.length; k++) {
+        const t = (k < pos.length - 1 ? pos[k + 1].clone().sub(pos[k]) : pos[k].clone().sub(pos[k - 1])).normalize(); if (k > 0 && k < pos.length - 1) t.add(pos[k].clone().sub(pos[k - 1]).normalize()).normalize();
+        if (!nx) nx = new THREE.Vector3(1, 0, .3).cross(t).normalize(); nx.addScaledVector(t, -nx.dot(t)).normalize(); const bi = t.clone().cross(nx); if (k) len += pos[k].distanceTo(pos[k - 1]);
+        const y = pos[k].y, pied = N[s].parent < 0 && a.troncs === 1 ? Math.max(0, 1 - y / (Rt * 2.6)) : 0, m = clamp((rad[k] - .006) / .04, 0, 1);
+        for (let q = 0; q <= sg; q++) {
+          const th = q / sg * TAU, c = Math.cos(th), si = Math.sin(th), d = nx.clone().multiplyScalar(c).addScaledVector(bi, si);
+          let r = rad[k]; if (r > .025) r *= 1 + bos * (Math.sin(y * 7 + th * 2 + ph[0]) * Math.sin(y * 4.3 - th * 3 + ph[1]) + .5 * Math.sin(y * 13 + th * 3 + ph[2] + pos[k].x * 5)) * clamp(r / .1, .2, 1);
+          r *= 1 + pied * pied * (.42 + .3 * Math.sin(th * 5 + ph[0]));
+          P.push(pos[k].x + d.x * r, pos[k].y + d.y * r - (pied ? .03 : 0), pos[k].z + d.z * r); NO.push(d.x, d.y, d.z); U.push(q / sg * turns, len / 1.1);
+          C.push(tint.r + (cE.r - tint.r) * m, tint.g + (cE.g - tint.g) * m, tint.b + (cE.b - tint.b) * m);
+        }
+        if (k) for (let q = 0; q < sg; q++) { const A = base + (k - 1) * (sg + 1) + q, b = A + sg + 1; I.push(A, A + 1, b, b, A + 1, b + 1); }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NO, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); if (bos > .1) g.computeVertexNormals();
+    return g;
+  }
+
+  // ------------------------------------------------------------------ textures (cached per species)
+  const cache = {};
+  const memo = (k, f) => cache[k] || (cache[k] = f());
+  const toile = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+  // dithered fade of what stands right in front of the camera (nothing left at d0 metres, everything at d0 + l)
+  const FONDU = (d0, l) => `#include <alphatest_fragment>
+  { float dc = length( vViewPosition ); if ( dc < ${(d0 + l).toFixed(2)} && fract( sin( dot( floor( gl_FragCoord.xy ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) > ( dc - ${d0.toFixed(2)} ) / ${l.toFixed(2)} ) discard; }`;
+  function ecorce(THREE, [genre, clair, fonce]) {
+    return memo('e' + genre + clair, () => {
+      const W = 256, H = 512, [c, g] = toile(W, H), r = lcg(77); g.fillStyle = clair; g.fillRect(0, 0, W, H);
+      const wrap = (x, y, f) => { for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) { g.save(); g.translate(x + ox, y + oy); f(); g.restore(); } };
+      for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * H, R = 14 + r() * 46, k = r() < .5 ? `rgba(255,250,235,${.08 + r() * .14})` : `rgba(30,24,16,${.08 + r() * .16})`; wrap(x, y, () => { g.scale(1, 1.8); const gr = g.createRadialGradient(0, 0, 0, 0, 0, R); gr.addColorStop(0, k); gr.addColorStop(1, k.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); }); }
+      g.lineCap = 'round';
+      const n = { fissure: 420, ecaille: 260, lisse: 60, lenticelle: 170, blanche: 70, plaque: 60 }[genre];
+      for (let i = 0; i < n; i++) {
+        const x = r() * W, y = r() * H, al = .25 + r() * .5;
+        wrap(x, y, () => {
+          g.strokeStyle = g.fillStyle = fonce; g.globalAlpha = al;
+          if (genre === 'fissure') { g.lineWidth = 1.5 + r() * 4; const l = 22 + r() * 60; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-5 + i % 11, l / 2, i % 7 - 3, l); g.stroke(); }
+          else if (genre === 'ecaille') { g.lineWidth = 1.5 + i % 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(i % 9 - 4, 18 + i % 13); g.lineTo(12 + i % 8, 22 + i % 9); g.stroke(); }
+          else if (genre === 'lenticelle') { g.globalAlpha = al * .8; g.lineWidth = 1.5 + i % 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(9 + i % 26, i % 3 - 1); g.stroke(); }
+          else if (genre === 'blanche') { g.globalAlpha = .75; g.beginPath(); g.ellipse(0, 0, 8 + i % 24, 1.5 + i % 4, 0, 0, TAU); g.fill(); }
+          else if (genre === 'plaque') { g.globalAlpha = .3 + (i % 5) * .08; g.beginPath(); g.ellipse(0, 0, 10 + i % 17, 14 + i % 23, i, 0, TAU); g.fill(); }
+          else { g.globalAlpha = al * .35; g.lineWidth = 1 + i % 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(16 + i % 40, i % 5 - 2); g.stroke(); }
+        });
+      }
+      const mk = srgb => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+      const mat = new THREE.MeshStandardMaterial({ map: mk(true), bumpMap: mk(false), bumpScale: genre === 'fissure' || genre === 'ecaille' ? 5 : 2, roughness: .95, vertexColors: true });
+      mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', FONDU(1.4, 1)); };
+      return mat;
+    });
+  }
+  // grey sprays of leaves on a transparent ground: the colour comes from the species and the season
+  function rameau(THREE, forme, couleurs) {
+    return memo('f' + forme + (couleurs || ''), () => {
+      const S = 256, [c, g] = toile(S, S), r = lcg(forme.length * 131 + forme.charCodeAt(0)), gris = k => `rgb(${k},${k},${k})`;
+      const tracer = {
+        ovale: L => { g.moveTo(0, 0); g.bezierCurveTo(L * .34, -L * .2, L * .3, -L * .75, 0, -L); g.bezierCurveTo(-L * .3, -L * .75, -L * .34, -L * .2, 0, 0); },
+        ronde: L => { g.moveTo(0, 0); g.bezierCurveTo(L * .5, -L * .05, L * .55, -L * .75, 0, -L); g.bezierCurveTo(-L * .55, -L * .75, -L * .5, -L * .05, 0, 0); },
+        coeur: L => { g.moveTo(0, 0); g.bezierCurveTo(L * .3, L * .16, L * .75, -L * .25, 0, -L); g.bezierCurveTo(-L * .75, -L * .25, -L * .3, L * .16, 0, 0); },
+        gousse: L => { g.moveTo(0, 0); g.bezierCurveTo(L * .15, -L * .2, L * .13, -L * .8, 0, -L); g.bezierCurveTo(-L * .13, -L * .8, -L * .15, -L * .2, 0, 0); },
+        lance: L => { g.moveTo(0, 0); g.quadraticCurveTo(L * .13, -L * .35, 0, -L); g.quadraticCurveTo(-L * .13, -L * .35, 0, 0); },
+        lobee: L => { g.moveTo(0, 0); for (const [x, y] of [[.42, -.02], [.5, -.3], [.24, -.36], [.4, -.72], [.15, -.62], [0, -1], [-.15, -.62], [-.4, -.72], [-.24, -.36], [-.5, -.3], [-.42, -.02], [0, 0]]) g.lineTo(x * L, y * L); },
+        etoile: L => { g.moveTo(0, 0); for (const [x, y] of [[.36, .1], [.2, -.2], [.6, -.42], [.18, -.46], [0, -1], [-.18, -.46], [-.6, -.42], [-.2, -.2], [-.36, .1], [0, 0]]) g.lineTo(x * L, y * L); },
+      };
+      const feuille = (x, y, a, L, k) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); tracer[forme](L); g.closePath(); g.fillStyle = gris(k); g.lineJoin = 'round'; g.fill(); if (forme === 'lobee') { g.strokeStyle = gris(k); g.lineWidth = L * .13; g.stroke(); }
+        g.save(); g.clip(); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, -L * 1.1, L, L * 1.3); g.restore(); g.strokeStyle = `rgba(255,255,255,.4)`; g.lineWidth = Math.max(1, L * .03); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -L * .9); g.stroke(); g.restore(); };
+      const T = (t, bx) => [S / 2 + Math.sin(t * 2.2 + bx) * 16, S * .96 - t * S * .78];
+      if (tracer[forme]) {
+        const n = { ovale: 22, ronde: 17, coeur: 15, lance: 34, gousse: 7, lobee: 9, etoile: 12 }[forme], L0 = { ovale: 50, ronde: 58, coeur: 62, lance: 66, gousse: 120, lobee: 92, etoile: 74 }[forme];
+        g.strokeStyle = gris(110); g.lineWidth = 3; g.beginPath(); for (let t = 0; t <= 1; t += .1) g.lineTo(...T(t, 1)); g.stroke();
+        for (let i = 0; i < n; i++) { const t = .06 + .94 * i / (n - 1), [x, y] = T(t, 1), sd = i % 2 ? 1 : -1, sp = 40 * (1 - t * .6) * r(); feuille(x + sd * sp, y + sp * .1, sd * (1.45 - t * .9) + (r() - .5) * .8, L0 * (.7 + r() * .45) * (1 - t * .25), 165 + r() * 85); }
+      } else if (forme === 'plume') {   // twice-divided leaves: fronds of tiny leaflets
+        for (let f = 0; f < 4; f++) {
+          const a0 = -1.15 + f * .77 + (r() - .5) * .25, L = 165 + r() * 55; g.save(); g.translate(S / 2, S * .95); g.rotate(a0 * .8); g.strokeStyle = gris(150); g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -L); g.stroke();
+          for (let y = 26; y < L; y += 17) for (const sd of [-1, 1]) { const l = 40 * Math.sin(y / L * 2.6 + .35); g.save(); g.translate(0, -y); g.rotate(sd * 1.05); g.strokeStyle = gris(170 + r() * 80); g.lineWidth = 9; g.setLineDash([3.4, 2.2]); g.beginPath(); g.moveTo(0, -2); g.lineTo(0, -l); g.stroke(); g.restore(); }
+          g.restore();
+        }
+      } else if (forme === 'aiguille') {
+        for (let b = 0; b < 7; b++) { const a = -1.1 + b * .37, L = 170 + r() * 50; g.save(); g.translate(S / 2, S * .95); g.rotate(a); g.lineWidth = 3; for (let y = 8; y < L; y += 4.5) for (const sd of [-1, 1]) { g.strokeStyle = gris(140 + r() * 110); g.beginPath(); g.moveTo(0, -y); g.lineTo(sd * 15 * (1.1 - y / L * .6), -y - 13); g.stroke(); } g.restore(); }
+      } else {   // blossom
+        const [k, co] = couleurs.split('|'), n = forme === 'pompon' ? 4 : forme === 'grappe' ? 150 : 22;
+        for (let i = 0; i < n; i++) {
+          const x = 45 + r() * (S - 90), y = 45 + r() * (S - 90);
+          if (forme === 'pompon') { const R = 38 + r() * 14; for (let q = 0; q < 90; q++) { const a = -Math.PI * (r() * 1.3 - .15), l = R * (.7 + r() * .3), gr = g.createLinearGradient(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l); gr.addColorStop(0, co); gr.addColorStop(.75, k); g.strokeStyle = gr; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }
+          else if (forme === 'grappe') { g.fillStyle = r() < .4 ? co : k; g.beginPath(); g.arc(x + (r() - .5) * 40, y, 6 + r() * 4, 0, TAU); g.fill(); }
+          else { const R = 11 + r() * 6; g.fillStyle = k; for (let q = 0; q < 5; q++) { const a = q * TAU / 5 + i; g.beginPath(); g.arc(x + Math.cos(a) * R * .75, y + Math.sin(a) * R * .75, R * .62, 0, TAU); g.fill(); } g.fillStyle = co; g.beginPath(); g.arc(x, y, R * .38, 0, TAU); g.fill(); }
+        }
+      }
+      // plain data texture: the colour of the transparent texels is the mean one, so distant leaves get no dark fringe
+      const d = g.getImageData(0, 0, S, S).data, o = new Uint8Array(S * S * 4), m = [0, 0, 0]; let w = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { w++; for (let k = 0; k < 3; k++) m[k] += d[i + k]; }
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = (y * S + x) * 4, q = ((S - 1 - y) * S + x) * 4, al = d[i + 3]; for (let k = 0; k < 3; k++) o[q + k] = al > 8 ? d[i + k] : m[k] / w; o[q + 3] = al; }
+      const t = new THREE.DataTexture(o, S, S, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+    });
+  }
+  // two-sided cut-out leaves lit from outside the crown; those right in front of the camera fade out
+  function matFeuilles(THREE, map, teinte = true) {
+    const m = new THREE.MeshStandardMaterial({ map, alphaTest: .32, side: THREE.DoubleSide, roughness: .8, vertexColors: teinte });
+    m.onBeforeCompile = s => {
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : ?- ?1\.0/, '1.0'))
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * .05 * ( gl_FrontFacing ? 1.0 : 1.6 );')   // light through the leaves
+        .replace('#include <alphatest_fragment>', FONDU(1.5, 1.1));
+    };
+    return m;
+  }
+
+  // ------------------------------------------------------------------ foliage cards
+  // sites: [{ x, y, z, n: outward direction, ao }]; returns a mesh whose colours are set by `mois`
+  function cartes(THREE, sites, n, taille, rnd, { plat = false, retombe = 0, lim = null } = {}) {
+    const P = new Float32Array(n * 12), NO = new Float32Array(n * 12), U = new Float32Array(n * 8), I = new Uint32Array(n * 6), alea = new Float32Array(n), ao = new Float32Array(n);
+    const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const s = sites[Math.floor(rnd() * sites.length)], t = taille * (.72 + rnd() * .56);
+      Z.set(rnd() - .5, plat ? 1.1 : (rnd() - .3) * 1.1, rnd() - .5).addScaledVector(q.set(s.n.x, s.n.y, s.n.z), plat ? .25 : .7).normalize();
+      Y.set(s.n.x + (rnd() - .5) * 1.2, s.n.y * .6 + .25 - retombe + (rnd() - .5) * .9, s.n.z + (rnd() - .5) * 1.2); Y.addScaledVector(Z, -Y.dot(Z)).normalize(); X.crossVectors(Y, Z);
+      c.set(s.x + (rnd() - .5) * t * .6, s.y + (rnd() - .5) * t * .6, s.z + (rnd() - .5) * t * .6);
+      alea[i] = rnd(); ao[i] = s.ao * (.86 + rnd() * .22);
+      [[-.5, -.35], [.5, -.35], [.5, .65], [-.5, .65]].forEach(([u, v], k) => {
+        const o = (i * 4 + k) * 3; P[o] = c.x + (X.x * u + Y.x * v) * t; P[o + 1] = c.y + (X.y * u + Y.y * v) * t; P[o + 2] = c.z + (X.z * u + Y.z * v) * t;
+        q.set(s.n.x + Z.x * .3 + X.x * u * .5, s.n.y + .55 + Math.abs(Z.y) * .25, s.n.z + Z.z * .3 + X.z * u * .5).normalize(); NO[o] = q.x; NO[o + 1] = q.y; NO[o + 2] = q.z;
+        U[(i * 4 + k) * 2] = u + .5; U[(i * 4 + k) * 2 + 1] = v + .35;
+      });
+      if (lim) {   // no leaf over the pruning line
+        let m = 0; for (let k = 0; k < 4; k++) m = Math.min(m, lim.place(P[(i * 4 + k) * 3], P[(i * 4 + k) * 3 + 2]));
+        if (m < 0) for (let k = 0; k < 4; k++) { P[(i * 4 + k) * 3] -= lim.t[0] * m; P[(i * 4 + k) * 3 + 2] -= lim.t[1] * m; }
+      }
+      const b = i * 4; I.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(NO, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 12).fill(1), 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData = { n, alea, ao };
+    return g;
+  }
+  function peindre(THREE, g, teintes) {
+    const { n, alea, ao } = g.userData, col = g.attributes.color, K = teintes.map(t => new THREE.Color(t)), c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const u = alea[i] * (K.length - 1) * .9999, k = Math.floor(u); c.copy(K[k]).lerp(K[Math.min(K.length - 1, k + 1)], u - k); const f = ao[i];
+      for (let q = 0; q < 4; q++) col.setXYZ(i * 4 + q, c.r * f, c.g * f, c.b * f);
+    }
+    col.needsUpdate = true;
+  }
+
+  // ------------------------------------------------------------------ one tree: { bois, feuilles, mois(m) }, origin at the foot
+  function creer(THREE, donnees, lim = null) {
+    const a = normaliser(donnees), sp = E[a.type], rnd = lcg(a.graine * 7919 + a.type.length * 31), bois = new THREE.Group(), feuilles = new THREE.Group(), ombre = m => { m.castShadow = m.receiveShadow = true; return m; };
+    let sites = [], nC, t, geo;
+    const H = a.h, R = a.couronne / 2, B = a.base;
+    if (sp.haie) {
+      // bamboo: arching canes in clumps along the length
+      const sk = { N: [], D: .3 }, th = a.angle * Math.PI / 180, L = a.L, nb = Math.round(clamp(L * a.couronne * 24, 12, 900)), rc = a.tronc / 200;
+      for (let i = 0; i < nb; i++) {
+        const u = (rnd() - .5) * L, u2 = Math.abs(u) < L / 2 - .4 ? u + Math.sin(u * 5.2 + a.graine) * .12 : u, v = (rnd() - .5) * a.couronne * .75, hh = H * (.72 + rnd() * .3), lx = (rnd() - .5) * .5, lz = (rnd() - .5) * .5 + v * .25;
+        let par = -1; const at = f => { const lu = u2 + lx * f * f, lv = v + lz * f * f; return vec(lu * Math.cos(th) + lv * Math.sin(th), hh * f, -lu * Math.sin(th) + lv * Math.cos(th)); };
+        for (const f of [0, .35, .65, .85, 1]) { sk.N.push({ p: at(f), parent: par, r: rc * (1.02 - f * .8) * (.8 + rnd() * .3), kids: 0 }); par = sk.N.length - 1; }
+        for (let k = 0; k < 7; k++) { const f = clamp(B / H + (1 - B / H) * Math.pow(rnd(), .8), 0, 1), p = at(f), s = v >= 0 ? 1 : -1, w = .35 + Math.abs(v) / a.couronne; sites.push({ ...p, n: norm(vec(s * w * Math.sin(th) + (rnd() - .5) * .5, .35 + f * .4, s * w * Math.cos(th) + (rnd() - .5) * .5)), ao: .55 + .5 * f }); }
+      }
+      geo = tubes(THREE, sk, { ...a, troncs: 9 }, sp, rnd); nC = Math.round(clamp(L * H * 62 * a.densite, 60, 6000)); t = .46;
+    } else {
+      const sk = squelette(a, sp, rnd), avant = sk.N.length; if (lim && !tailler(sk, a, lim, rnd)) lim = null; const reste = lim ? clamp(sk.N.length / avant + .1, .4, 1) : 1; geo = tubes(THREE, sk, a, sp, rnd);
+      const seuil = sk.fixe ? .012 : Math.max(.0065, sk.N.reduce((m, n) => Math.max(m, n.r), 0) * .085), c = vec(0, B + (H - B) * .42, 0), lx = Math.sin(a.dir * Math.PI / 180) * Math.tan(a.incl * Math.PI / 180), lz = -Math.cos(a.dir * Math.PI / 180) * Math.tan(a.incl * Math.PI / 180);
+      for (const n of sk.N) if (n.r < seuil && n.parent >= 0 && n.p.y > B * .75) {
+        const x = n.p.x - lx * n.p.y, z = n.p.z - lz * n.p.y, y = n.p.y - c.y, d = Math.sqrt((x * x + z * z) / (R * R) + y * y / ((H - B) ** 2 * .3)), v = norm(vec(x / R, y / ((H - B) * .55) + (sp.plat ? .5 : .12), z / R));
+        sites.push({ ...n.p, n: v, ao: clamp(.52 + .45 * d + .12 * (y / (H - B)), .5, 1.08) });
+      }
+      if (!sites.length) sites = sk.N.slice(-6).map(n => ({ ...n.p, n: vec(0, 1, 0), ao: 1 }));
+      t = clamp(.19 + R * .058, .19, .4) * sp.carte; nC = Math.round(clamp(7.2 * (R * R * 2 + R * (H - B)) / (t * t) * a.densite * reste, 60, 7500));
+    }
+    const tronc = ombre(new THREE.Mesh(geo, ecorce(THREE, sp.ecorce))); bois.add(tronc);
+    const gf = cartes(THREE, sites, nC, t, rnd, { plat: sp.plat, retombe: sp.haie ? .5 : a.type === 'bouleau' ? .7 : 0, lim }), mat = matFeuilles(THREE, rameau(THREE, sp.feuille)), mf = ombre(new THREE.Mesh(gf, mat)); mf.userData.feuilles = true; feuilles.add(mf);
+    let fl = null, fr = null;
+    if (sp.fleurs) {
+      const s2 = sp.fleurs.haut ? sites.filter(s => s.n.y > .35) : sites, g2 = cartes(THREE, s2.length ? s2 : sites, Math.max(20, Math.round(nC * sp.fleurs.n)), t * sp.fleurs.t, rnd, { plat: sp.fleurs.haut, lim });
+      fl = new THREE.Mesh(g2, matFeuilles(THREE, rameau(THREE, sp.fleurs.forme, sp.fleurs.couleur + '|' + sp.fleurs.coeur))); fl.castShadow = true; fl.userData.feuilles = true; peindre(THREE, g2, ['#ffffff', '#ece6e6']); feuilles.add(fl);
+    }
+    let go = null;
+    if (sp.gousses) { const g6 = cartes(THREE, sites, Math.round(nC * .16), .24, rnd, { retombe: 2.2 }); peindre(THREE, g6, sp.gousses); go = new THREE.Mesh(g6, matFeuilles(THREE, rameau(THREE, 'gousse'))); go.castShadow = true; bois.add(go); }
+    if (sp.fruits) {
+      const n = Math.max(5, Math.round(sp.fruits.n * clamp(R * R / 4, .06, 1.6))), g3 = new THREE.SphereGeometry(sp.fruits.r, 8, 6).scale(1, sp.fruits.etire, 1); fr = new THREE.InstancedMesh(g3, new THREE.MeshStandardMaterial({ color: sp.fruits.couleur, roughness: .45 }), n);
+      const m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) { const s = sites[Math.floor(rnd() * sites.length)]; m4.setPosition(s.x + s.n.x * .08, s.y - .05, s.z + s.n.z * .08); fr.setMatrixAt(i, m4); } fr.castShadow = true; feuilles.add(fr);
+    }
+    if (a.lierre) {
+      const s3 = [], Rt = a.tronc / 200, pos = geo.attributes.position, no = geo.attributes.normal, hl = Math.min(H * .45, B * 1.6), v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i += 2) { v.fromBufferAttribute(pos, i); if (v.y < hl && Math.hypot(v.x, v.z) < Rt * 3 + v.y * .5 && Math.sin(v.y * 3 + v.x * 8 + a.graine) > -.55) s3.push({ x: v.x + no.getX(i) * .03, y: v.y, z: v.z + no.getZ(i) * .03, n: vec(no.getX(i), .25, no.getZ(i)), ao: .85 }); }
+      if (s3.length) { const g4 = cartes(THREE, s3, Math.round(clamp(230 * hl * Rt * 2, 40, 420)), .2, rnd, { retombe: .5 }); peindre(THREE, g4, ['#2d4f28', '#557a3c']); const l = ombre(new THREE.Mesh(g4, matFeuilles(THREE, rameau(THREE, 'coeur')))); bois.add(l); }
+    }
+    if (a.tuteurs) {
+      // two chestnut stakes and their cross slats, as around the young fruit trees
+      const m = memo('tuteur', () => new THREE.MeshStandardMaterial({ color: 0xc9a06c, roughness: .85 })), b = (w, h, d, x, y, z) => { const o = ombre(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); o.position.set(x, y, z); return o; }, g = new THREE.Group();
+      g.add(b(.055, 1.95, .055, -.24, .975, 0), b(.055, 1.95, .055, .24, .975, 0), b(.54, .06, .025, 0, .62, .035), b(.54, .06, .025, 0, 1.42, .035)); g.rotation.y = a.graine; bois.add(g);
+    }
+    if (a.massif) {
+      const st = memo('pierre', () => new THREE.MeshStandardMaterial({ color: 0x9a9284, roughness: .95 })), te = memo('terre', () => new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 1 })), Rm = a.tronc / 200 + .62, s5 = [], th0 = rnd() * 3;
+      const sol = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.03, .16, 28), te); sol.scale.set(Rm * 1.25, 1, Rm); sol.position.y = .08; sol.receiveShadow = true; const g = new THREE.Group(); g.add(sol); g.rotation.y = th0;
+      for (let i = 0, n = Math.round(Rm * 21); i < n; i++) { const th = i / n * TAU, p = new THREE.Mesh(new THREE.DodecahedronGeometry(.13 + rnd() * .05), st); p.position.set(Math.cos(th) * Rm * 1.27, .08, Math.sin(th) * Rm * 1.02); p.scale.y = .85; p.rotation.set(rnd() * 3, rnd() * 3, 0); g.add(ombre(p)); }
+      for (let i = 0; i < 160; i++) { const th = rnd() * TAU, q = .5 + rnd() * .45; s5.push({ x: Math.cos(th) * Rm * 1.2 * q, y: .2 + rnd() * .22 * (Math.sin(th * 2) + 1.3), z: Math.sin(th) * Rm * .95 * q, n: norm(vec(Math.cos(th) * .4, .9, Math.sin(th) * .4)), ao: .95 }); }
+      const g5 = cartes(THREE, s5, 230, .24, rnd); peindre(THREE, g5, ['#3f6a2f', '#86a24a', '#5d8038']); g.add(ombre(new THREE.Mesh(g5, matFeuilles(THREE, rameau(THREE, 'lance'))))); bois.add(g);
+    }
+    const entre = (m, [d, f]) => m >= d && m <= f;
+    function mois(m) {
+      let part = 1, pal = sp.ete;
+      if (a.feuillage === 'caduc') {
+        const k = sp.tardif ? m - 1 : m;   // the silk tree comes into leaf a month later
+        if (m === 12 || m <= 2 || sp.tardif && m <= 4) part = 0; else if (k === 3) { part = .16; pal = sp.printemps || sp.ete; } else if (k === 4) { part = .6; pal = sp.printemps || sp.ete; } else if (m === 10) pal = sp.automne || sp.ete; else if (m === 11) { part = .4; pal = sp.automne || sp.ete; }
+      }
+      if (go) go.visible = m >= 10 || m <= 3;
+      mf.visible = part > 0; gf.setDrawRange(0, Math.round(nC * part) * 6); peindre(THREE, gf, pal);
+      if (fl) fl.visible = entre(m, sp.fleurs.mois); if (fr) fr.visible = entre(m, sp.fruits.mois);
+    }
+    mois(6);
+    return { a, sp, bois, feuilles, mois, taille: !!lim };
+  }
+  function liberer(o) { for (const g of [o.bois, o.feuilles]) g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); }
+
+  // ------------------------------------------------------------------ exchange between the two pages
+  const BLOC = /(<script id="arbres-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
+  const vers = o => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const depuis = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+  const lireAdresse = () => { const m = location.hash.match(/arbres=([\w-]+)/); if (!m) return null; try { const d = depuis(m[1]); return Array.isArray(d.arbres) ? d : null; } catch { return null; } };
+  const lirePage = texte => { const m = texte.match(BLOC); if (!m) return null; const d = JSON.parse(m[2]); return Array.isArray(d.arbres) ? d : null; };
+  const ecrirePage = (texte, d) => { if (!BLOC.test(texte)) return null; const j = JSON.stringify(d).replace(/</g, '\\u003c'); return texte.replace(BLOC, (_, x, __, z) => x + j + z); };
+  return { ESPECES: E, normaliser, creer, liberer, vers, depuis, lireAdresse, lirePage, ecrirePage };
+})();
+</script>
+<script id="donnees" type="application/json">{"Y": {"sol": -0.05, "hea0": 0.136, "hea1": 0.269, "sol1": 0.469, "osb": 0.491, "fini": 0.55, "plaf": 2.95, "clt": 0.12, "iso": 0.12, "etan": 0.01, "veg": 0.08, "acro": 3.5}, "CLT_N": 2.98, "CLT_S": 3.085, "LINES": [0.25, 3.6, 4.8, 6.45], "PILES": [["P1", 0.25, 0.4], ["P2", 0.25, 3.2], ["P3", 3.6, 0.4], ["P4", 3.6, 2.4], ["P5", 4.8, 0.4], ["P6", 4.8, 2.4], ["P7", 6.45, 0.4], ["P8", 6.45, 3.2]], "PF": [0.85, 2.65, 0.55, 2.7], "DESK": [3.85, 4.55, 1.4, 2.6], "BATH": [5.0, 5.5, 2.1, 2.8], "PHASES": [["Existant et relevés", [-8, 0], "Étude de sol G2, repérage des réseaux, recherche des racines, relevé des descentes d'eaux pluviales, de la bouche ronde et de la grille de cave situées sur la façade nord.", "Rapport G2 et repérage amiante reçus, plan des réseaux établi", [[-4.2, 5.0, 10.5], [3.4, 1.7, 0]]], ["Protections et dévoiements", [0, 1], "Clôture autour du noisetier et des figuiers, plaques de roulage, taille légère. Les deux descentes passent sur les façades est et ouest ; bouche ronde et grille de cave déviées.", "Façade nord libre, cave toujours ventilée, arbres clôturés", [[-5.6, 6.6, 11.5], [1.8, 0.7, 0.8]]], ["Micropieux", [1, 3], "Avant-trou à la main ou à l'air sur 1 m, puis 8 micropieux Ø 150 forés à 6 m, gainés sur 2,50 m. Mini-foreuse électrique ou thermique de moins de 1 m de large.", "Fiche de forage de chaque pieu, coulis durci 7 jours", [[-6.2, 2.6, 11.5], [3.4, -2.3, 1.2]]], ["Poutres acier", [3, 4], "4 poutres HEA 140 galvanisées sur platines réglables, au-dessus du sol. Aucune tranchée, aucun appui sur la maison.", "Niveaux à ± 3 mm, 3 cm de vide contre la meulière", [[-3.2, 4.0, 9.0], [3.3, 0.2, 1.3]]], ["Plancher bois", [4, 5], "Solives 60 × 200 tous les 40 cm, panneau pare-pluie en sous-face, laine de bois 200 mm, dalle OSB 22 mm. Réservations des évacuations.", "Évacuations posées et essayées avant fermeture", [[-3.2, 4.8, 8.6], [3.3, 0.3, 1.3]]], ["Murs et portiques", [5, 6], "Murs préfabriqués à ossature 45 × 145, deux files porteuses intérieures (3,60 et 4,80 m), poutres lamellé-collé.", "Aplomb, ancrages, continuité de l'OSB", [[-4.4, 6.2, 10.0], [3.3, 1.6, 1.2]]], ["Toit : hors d'eau", [6, 8], "Panneaux CLT 120 mm à 3 % vers le jardin, pare-vapeur, isolant PIR 120 mm, étanchéité, relevés et joint souple contre la maison.", "Essai d'eau de la toiture, joint visible des deux côtés", [[-4.6, 8.4, 9.8], [3.3, 2.4, 1.2]]], ["Fenêtres : hors d'air", [7, 9], "Fibre de bois 35 mm, pare-pluie noir, contre-tasseaux et tasseaux, menuiseries PVC blanc, volet roulant.", "Test d'étanchéité à l'air intermédiaire", [[-5.6, 4.6, 10.0], [3.0, 1.7, 1.2]]], ["Réseaux", [8, 11], "Eaux usées sous le plancher vers un regard neuf à l'est ; eau, électricité et données par le plafond ; extraction d'air vers l'est.", "Essais de pression, d'écoulement et d'isolement", [[-1.4, 7.4, 8.8], [4.4, 0.9, 0.5]]], ["Percement et intérieur", [9, 15], "Une fois l'extension fermée : linteau en deux demi-saignées, dépose de l'allège, porte acoustique. Puis cloisons, douche, carrelage, parquet, peinture.", "Linteau maté et sec avant dépose ; étanchéité de douche contrôlée", [[1.0, 9.6, 7.4], [3.7, 0.8, 0.6]]], ["Bardage, toit vert, terrasse", [10, 16], "Mélèze à claire-voie, couvertines en zinc, sedum, soubassement ventilé, terrasse sur plots, remise en état du jardin.", "Réception, réserves, dossier des ouvrages exécutés", [[-7.6, 3.2, 0.4], [2.2, 1.5, 1.3]]]], "NETS": {"eu": ["Eaux usées et vannes", "#7a4a21"], "ef": ["Eau froide", "#1e6fe0"], "ec": ["Eau chaude", "#e03b2f"], "el": ["Électricité", "#f0a400"], "rj": ["Données", "#8e44ad"], "va": ["Extraction d'air", "#2e9e5b"], "ep": ["Eaux pluviales", "#12a5b8"]}, "ROUTES": [["eu", 0.1, [[5.1, 2.92, 0.55], [5.1, 2.92, 0.22], [5.35, 2.7, 0.215], [5.35, 0.55, 0.172], [5.35, 0.35, -0.1], [5.55, 0.35, -0.3], [7.35, 0.35, -0.336]]], ["eu", 0.05, [[5.94, 2.74, 0.5], [5.94, 2.74, 0.225], [5.94, 2.4, 0.218], [5.35, 2.1, 0.206]]], ["eu", 0.04, [[6.12, 1.43, 0.95], [6.12, 1.43, 0.222], [5.35, 1.2, 0.188]]], ["eu", 0.1, [[7.35, 0.35, -0.34], [7.35, -2.4, -0.4]]], ["ef", 0.02, [[6.05, -0.55, 0.9], [6.05, -0.55, 2.86], [6.05, 0.6, 2.86], [6.05, 1.1, 2.86], [6.05, 1.1, 1.05]]], ["ef", 0.02, [[6.05, 0.6, 2.88], [4.8, 0.6, 2.88], [4.8, 3.05, 2.88], [4.8, 3.05, 1.0], [5.1, 3.1, 1.0]]], ["ef", 0.02, [[4.8, 3.05, 2.88], [6.3, 3.12, 2.88], [6.3, 3.12, 1.6]]], ["ec", 0.02, [[5.97, -0.55, 0.9], [5.97, -0.55, 2.82], [5.97, 1.1, 2.82], [5.97, 1.1, 1.05]]], ["ec", 0.02, [[5.97, 0.68, 2.84], [4.88, 0.68, 2.84], [4.88, 2.97, 2.84], [6.22, 3.12, 2.84], [6.22, 3.12, 1.6]]], ["el", 0.025, [[6.22, -1.55, 2.9], [6.22, 0.45, 2.9], [6.3, 0.55, 2.9], [6.3, 0.55, 2.0]]], ["el", 0.02, [[6.22, 0.45, 2.9], [0.45, 0.45, 2.9], [0.45, 0.45, 0.85]]], ["el", 0.02, [[0.45, 0.45, 2.9], [0.38, 3.0, 2.9], [0.38, 3.0, 0.85]]], ["el", 0.02, [[2.0, 0.45, 2.9], [2.0, 1.75, 2.9]]], ["el", 0.02, [[3.45, 0.45, 2.9], [3.6, 1.7, 2.9], [3.6, 1.7, 1.2]]], ["el", 0.02, [[4.2, 0.45, 2.9], [4.2, 3.1, 2.9], [4.2, 3.12, 1.0]]], ["el", 0.02, [[5.5, 0.45, 2.9], [5.5, 1.9, 2.9]]], ["rj", 0.015, [[6.28, -1.55, 2.94], [6.1, 0.36, 2.94], [4.55, 0.36, 2.94], [4.62, 3.12, 2.94], [4.62, 3.12, 0.95]]], ["rj", 0.015, [[4.55, 0.36, 2.94], [3.4, 0.36, 2.94], [3.45, 2.4, 2.94], [3.5, 2.4, 0.85]]], ["va", 0.125, [[5.95, 2.0, 2.9], [5.95, 0.85, 2.9], [6.1, 0.85, 2.9], [6.75, 0.85, 2.9]]], ["va", 0.08, [[4.3, -0.65, 2.9], [5.25, -0.45, 2.9], [5.25, 0.85, 2.9], [5.95, 0.85, 2.9]]], ["ep", 0.08, [[6.45, 3.57, 3.22], [6.45, 3.57, -0.25], [7.35, 3.57, -0.29], [7.35, 1.0, -0.33]]], ["ep", 0.08, [[0.25, 3.57, 3.22], [0.25, 3.57, 0.05]]], ["ep", 0.08, [[6.95, -0.35, 4.75], [6.95, -0.35, -0.25], [7.2, -0.35, -0.29]]], ["ep", 0.08, [[-0.2, -0.35, 4.75], [-0.2, -0.35, -0.05]]]], "arbres": [{"id": "tilleul", "nom": "Tilleul", "type": "tilleul", "s": 6.440188105707353, "t": -13.112148268699215, "h": 5.9, "r": 2.8, "d": 0.47, "L": null}, {"id": "figuier1", "nom": "Figuier 1", "type": "figuier", "s": -0.4949743662142527, "t": 5.572937267311859, "h": 5.6, "r": 3.0, "d": 0.38, "L": null}, {"id": "figuier2", "nom": "Figuier 2", "type": "figuier", "s": -1.8330049462241007, "t": 5.94786948379706, "h": 5.4, "r": 2.8, "d": 0.36, "L": null}, {"id": "noisetier", "nom": "Noisetier", "type": "noisetier", "s": 4.129042279570336, "t": 4.831405029639702, "h": 6.2, "r": 3.0, "d": 0.92, "L": null}, {"id": "copalme", "nom": "Copalme d'Amérique", "type": "copalme", "s": -12.744138819438778, "t": 4.1119888774429185, "h": 8.2, "r": 2.95, "d": 0.2, "L": null}, {"id": "albizia", "nom": "Arbre à soie", "type": "albizia", "s": -5.796081916942675, "t": -11.74284336006992, "h": 7.3, "r": 4.7, "d": 0.19, "L": null}, {"id": "pommier", "nom": "Pommier", "type": "pommier", "s": -9.503582509198303, "t": 1.800540240730296, "h": 1.8, "r": 0.35, "d": 0.03, "L": null}, {"id": "poirier", "nom": "Poirier", "type": "poirier", "s": -5.6340037891908965, "t": -0.24779091649644513, "h": 1.75, "r": 0.3, "d": 0.03, "L": null}, {"id": "cerisier", "nom": "Cerisier", "type": "cerisier", "s": -6.796517830011626, "t": 1.6515408356981691, "h": 1.7, "r": 0.3, "d": 0.03, "L": null}, {"id": "mirabellier", "nom": "Mirabellier", "type": "mirabellier", "s": -5.6038695765234054, "t": 4.264812758681213, "h": 4.2, "r": 1.0, "d": 0.26, "L": null}, {"id": "prunus", "nom": "Prunus pourpre", "type": "prunus_pourpre", "s": -8.65587329301929, "t": 4.656952165646793, "h": 4.2, "r": 1.6, "d": 0.1, "L": null}, {"id": "mimosa", "nom": "Mimosa", "type": "mimosa", "s": -11.493665330582555, "t": -0.28861517810079285, "h": 7.4, "r": 1.2, "d": 0.09, "L": null}, {"id": "bambous_nord", "nom": "Bambous, fond du jardin", "type": "bambou", "s": -8.20676729014415, "t": 7.664742683316119, "h": 2.6, "r": 0.5, "d": 0.02, "L": 16.6}, {"id": "bambous_ouest", "nom": "Bambous, côté ouest", "type": "bambou", "s": -16.44887920117392, "t": 2.704118605031095, "h": 2.6, "r": 0.5, "d": 0.02, "L": 9.2}], "arbresPage": [{"nom": "Tilleul", "feuillage": "caduc", "densite": 1, "tordu": 0.12, "troncs": 1, "taille": "tetard", "incl": 0, "dir": 0, "lierre": false, "tuteurs": false, "massif": true, "graine": 3, "h": 5.9, "tronc": 47, "couronne": 5.6, "base": 2, "id": "tilleul", "type": "tilleul", "x": 23.55, "y": 3.4}, {"nom": "Figuier 1", "feuillage": "caduc", "densite": 0.9, "tordu": 0.8, "troncs": 1, "taille": "libre", "incl": 10, "dir": 250, "lierre": true, "tuteurs": false, "massif": false, "graine": 5, "h": 5.6, "tronc": 38, "couronne": 6, "base": 1.6, "id": "figuier1", "type": "figuier", "x": 22.9, "y": 23.32}, {"nom": "Figuier 2", "feuillage": "caduc", "densite": 0.9, "tordu": 0.8, "troncs": 1, "taille": "libre", "incl": 16, "dir": 300, "lierre": true, "tuteurs": false, "massif": false, "graine": 9, "h": 5.4, "tronc": 36, "couronne": 5.6, "base": 1.5, "id": "figuier2", "type": "figuier", "x": 21.75, "y": 24.1}, {"nom": "Noisetier", "feuillage": "caduc", "densite": 1, "tordu": 0.2, "troncs": 24, "taille": "libre", "incl": 0, "dir": 0, "lierre": true, "tuteurs": false, "massif": false, "graine": 4, "h": 6.2, "tronc": 92, "couronne": 6, "base": 1.4, "id": "noisetier", "type": "noisetier", "x": 27.05, "y": 21.15}, {"nom": "Copalme d'Amérique", "feuillage": "caduc", "densite": 0.95, "tordu": 0.1, "troncs": 1, "taille": "libre", "incl": 0, "dir": 0, "lierre": false, "tuteurs": false, "massif": false, "graine": 2, "h": 8.2, "tronc": 20, "couronne": 5.9, "base": 1.5, "id": "copalme", "type": "copalme", "x": 10.82, "y": 25.82}, {"nom": "Arbre à soie", "feuillage": "caduc", "densite": 0.85, "tordu": 0.35, "troncs": 1, "taille": "libre", "incl": 3, "dir": 355, "lierre": false, "tuteurs": false, "massif": false, "graine": 6, "h": 7.3, "tronc": 19, "couronne": 9.4, "base": 1.75, "id": "albizia", "type": "albizia", "x": 12.38, "y": 8.58}, {"nom": "Pommier", "feuillage": "caduc", "densite": 1, "tordu": 0.15, "troncs": 1, "taille": "libre", "incl": 0, "dir": 0, "lierre": false, "tuteurs": true, "massif": false, "graine": 2, "h": 1.8, "tronc": 3, "couronne": 0.7, "base": 0.7, "id": "pommier", "type": "pommier", "x": 13.16, "y": 22.6}, {"nom": "Poirier", "feuillage": "caduc", "densite": 1, "tordu": 0.15, "troncs": 1, "taille": "libre", "incl": 0, "dir": 0, "lierre": false, "tuteurs": true, "massif": false, "graine": 3, "h": 1.75, "tronc": 3, "couronne": 0.6, "base": 0.75, "id": "poirier", "type": "poirier", "x": 16.18, "y": 19.43}, {"nom": "Cerisier", "feuillage": "caduc", "densite": 1, "tordu": 0.25, "troncs": 1, "taille": "libre", "incl": 0, "dir": 0, "lierre": false, "tuteurs": true, "massif": false, "graine": 5, "h": 1.7, "tronc": 3, "couronne": 0.6, "base": 0.75, "id": "cerisier", "type": "cerisier", "x": 15.68, "y": 21.6}, {"nom": "Mirabellier", "feuillage": "caduc", "densite": 0.9, "tordu": 0.7, "troncs": 1, "taille": "libre", "incl": 10, "dir": 70, "lierre": false, "tuteurs": false, "massif": false, "graine": 7, "h": 4.2, "tronc": 26, "couronne": 2, "base": 2.3, "id": "mirabellier", "type": "mirabellier", "x": 17.64, "y": 23.7}, {"nom": "Prunus pourpre", "feuillage": "caduc", "densite": 1, "tordu": 0.2, "troncs": 1, "taille": "libre", "incl": 0, "dir": 0, "lierre": false, "tuteurs": false, "massif": false, "graine": 4, "h": 4.2, "tronc": 10, "couronne": 3.2, "base": 1.1, "id": "prunus", "type": "prunus_pourpre", "x": 14.87, "y": 25.04}, {"nom": "Mimosa", "feuillage": "persistant", "densite": 0.7, "tordu": 0.3, "troncs": 1, "taille": "libre", "incl": 4, "dir": 0, "lierre": false, "tuteurs": false, "massif": false, "graine": 8, "h": 7.4, "tronc": 9, "couronne": 2.4, "base": 1, "id": "mimosa", "type": "mimosa", "x": 10.61, "y": 21.25}, {"nom": "Bambous, fond du jardin", "feuillage": "persistant", "densite": 1, "tordu": 0.2, "troncs": 1, "taille": "libre", "incl": 0, "dir": 0, "lierre": false, "tuteurs": false, "massif": false, "graine": 1, "h": 2.6, "tronc": 2, "couronne": 1, "base": 0.5, "L": 16.6, "angle": -18.3, "id": "bambous_nord", "type": "bambou", "x": 16.25, "y": 27.75}, {"nom": "Bambous, côté ouest", "feuillage": "persistant", "densite": 1, "tordu": 0.2, "troncs": 1, "taille": "libre", "incl": 0, "dir": 0, "lierre": false, "tuteurs": false, "massif": false, "graine": 2, "h": 2.6, "tronc": 2, "couronne": 1, "base": 0.5, "L": 9.2, "angle": 71.2, "id": "bambous_ouest", "type": "bambou", "x": 6.86, "y": 25.66}]}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const D = JSON.parse(document.getElementById('donnees').textContent), Q = new URLSearchParams(location.search), $ = i => document.getElementById(i);
+const V = (s, y, t) => new THREE.Vector3(s, y, -t);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe9eef0);
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .1, 300), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9ab93, 1.75));
+const sun = new THREE.DirectionalLight(0xfff3df, 2.5); sun.position.set(-9, 15, -8); sun.target.position.set(3, 0, -1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 }); scene.add(sun, sun.target);
+
+let gr = 7; const rnd = () => (gr = gr * 16807 % 2147483647) / 2147483647;
+const toile = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, ...o });
+const T = {
+  meuliere: toile(1024, 1024, (g, w, h) => { g.fillStyle = '#d3c29c'; g.fillRect(0, 0, w, h); const n = 21, m = 15; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const x = (i + (j % 2) * .5 + (rnd() - .5) * .5) * w / n, y = (j + .5 + (rnd() - .5) * .45) * h / m, rx = w / n * (.4 + rnd() * .22), ry = h / m * (.33 + rnd() * .16), k = 7, a0 = rnd() * 6; g.fillStyle = `hsl(${27 + rnd() * 13},${24 + rnd() * 20}%,${46 + rnd() * 18}%)`; const q = [...Array(k)].map((_, z) => [Math.cos(a0 + z / k * 6.283) * rx * (.82 + rnd() * .3), Math.sin(a0 + z / k * 6.283) * ry * (.82 + rnd() * .3)]); for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { g.beginPath(); q.forEach((c, z) => g[z ? 'lineTo' : 'moveTo'](x + ox + c[0], y + oy + c[1])); g.closePath(); g.fill(); } } }),
+  bois: toile(256, 256, (g, w, h) => { g.fillStyle = '#c8935c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${120 + rnd() * 40},${70 + rnd() * 30},30,${.08 + rnd() * .2})`; g.lineWidth = .6 + rnd() * 1.6; const x = rnd() * w; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 5, 80, x - 5, 170, x, h); g.stroke(); } }),
+  osb: toile(256, 256, (g, w, h) => { g.fillStyle = '#d3aa66'; g.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * 3); g.fillStyle = `hsla(${32 + rnd() * 10},${45 + rnd() * 20}%,${48 + rnd() * 26}%,.55)`; g.fillRect(-14, -3, 28, 6); g.restore(); } }),
+  herbe: toile(256, 256, (g, w, h) => { g.fillStyle = '#8fa76a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { g.fillStyle = `hsla(${76 + rnd() * 26},${28 + rnd() * 20}%,${36 + rnd() * 24}%,.5)`; g.fillRect(rnd() * w, rnd() * h, 1.6, 3.5); } }),
+  sedum: toile(256, 256, (g, w, h) => { g.fillStyle = '#7e8f4c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = ['#91a454', '#6f8440', '#b3ab5a', '#a5624a', '#5d7338'][Math.floor(rnd() * 5)]; g.beginPath(); g.arc(rnd() * w, rnd() * h, 1 + rnd() * 3, 0, 7); g.fill(); } }),
+  tuile: toile(128, 128, (g, w, h) => { g.fillStyle = '#a4573c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.fillStyle = `hsl(${12 + rnd() * 8},${42 + rnd() * 10}%,${36 + rnd() * 12}%)`; g.fillRect(x + 1, y + 1, 30, 29); } }),
+};
+const UNI = new Set();   // materials whose textures are mapped in metres
+const uni = (map, m, o = {}) => { const x = std(0xffffff, { map, ...o }); x.userData.m = m; UNI.add(x); return x; };
+const M = {
+  meuliere: uni(T.meuliere, 4.3), larch: uni(T.bois, .5), osb: uni(T.osb, 1.1), herbe: uni(T.herbe, 1.6), sedum: uni(T.sedum, .8), clt: uni(T.bois, .9, { color: 0xffe9c4 }),
+  sapin: std(0xe5c48d), bl: std(0xd7a868), acier: std(0xaeb6ba, { metalness: .55, roughness: .42 }), beton: std(0xb9b9b4), coulis: std(0x8f9698), gaine: std(0x2f7fd0, { transparent: true, opacity: .45 }), laine: std(0xd9c78c), fibre: std(0xb58c60), noir: std(0x2b2d2f, { roughness: .6 }),
+  pir: std(0xf1dfa4), etan: std(0x4b5257), zinc: std(0x9fa8ac, { metalness: .6, roughness: .38 }), blanc: std(0xf5f5f3, { roughness: .5 }), platre: std(0xf3f1ec), vitre: std(0x6f8796, { roughness: .15 }), verre: std(0xa9cfe2, { transparent: true, opacity: .38, roughness: .08 }), soub: std(0xcbbfa9), gravier: std(0xb9b4a8),
+  joint: std(0xe4572e), rouge: std(0xd0392b), orange: std(0xe98a1f), vert: std(0x79b08c), cloison: std(0xe9e5dc), tuile: uni(T.tuile, .9, { side: 2 }), racine: std(0x7c5637), parquet: uni(T.bois, 1.2, { color: 0xf0d6b0 }), carrelage: std(0xb9c2c4), inox: std(0xd7dcde, { metalness: .5, roughness: .3 }), tissu: std(0x8ea6b4), jaune: std(0xf2b81c), gris: std(0x5d6468),
+};
+const arete = new THREE.LineBasicMaterial({ color: 0x3a3127, transparent: true, opacity: .32 });
+function uv(geo, m) { const p = geo.attributes.position, n = geo.attributes.normal, u = geo.attributes.uv; for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)); u.setXY(i, (ax > .5 ? p.getZ(i) : p.getX(i)) / m, (ay > .5 ? p.getZ(i) : p.getY(i)) / m); } }
+function mesh(g, geo, mat, ar = true) { const o = new THREE.Mesh(geo, mat); o.castShadow = !mat.transparent; o.receiveShadow = true; if (ar) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), arete)); g.add(o); return o; }
+// box given by its limits in the study frame
+function B(g, s0, s1, t0, t1, y0, y1, mat, ar = true) { const geo = new THREE.BoxGeometry(Math.abs(s1 - s0), Math.abs(y1 - y0), Math.abs(t1 - t0)); geo.translate((s0 + s1) / 2, (y0 + y1) / 2, -(t0 + t1) / 2); if (mat.userData.m) uv(geo, mat.userData.m); return mesh(g, geo, mat, ar); }
+// slab whose height follows the 3 % fall between the house (t0) and the garden (t1)
+function P(g, s0, s1, t0, t1, yb, e, mat) { const f = t => D.CLT_S + (D.CLT_N - D.CLT_S) * t / 3.2, geo = new THREE.BoxGeometry(s1 - s0, e, t1 - t0, 1, 1, 1), p = geo.attributes.position; geo.translate((s0 + s1) / 2, 0, -(t0 + t1) / 2); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + e / 2 + yb + f(-p.getZ(i))); if (mat.userData.m) uv(geo, mat.userData.m); geo.computeVertexNormals(); return mesh(g, geo, mat); }
+function tube(g, pts, d, mat, dash = false) { for (let i = 0; i + 1 < pts.length; i++) { const a = V(pts[i][0], pts[i][2], pts[i][1]), b = V(pts[i + 1][0], pts[i + 1][2], pts[i + 1][1]), l = a.distanceTo(b); if (l < .005) continue; const o = mesh(g, new THREE.CylinderGeometry(d / 2, d / 2, l, 14), mat, false); o.position.copy(a).lerp(b, .5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); const k = mesh(g, new THREE.SphereGeometry(d / 2, 12, 8), mat, false); k.position.copy(b); } }
+
+const parts = [], N = 11;
+// group shown from step a to step b (1-based); ex: offset in the exploded view; lay: switch in the panel
+function G(a, b = N, ex = [0, 0, 0], lay = null) { const g = new THREE.Group(); scene.add(g); parts.push({ g, a, b, ex, lay }); return g; }
+
+// ------------------------------------------------------------------ existing house
+{
+  const h = G(1, N, [0, 0, 0], 'maison'), m = M.meuliere, E = 4.9;
+  B(h, 0, .35, -8.81, -2.98, 0, E, m); B(h, 0, .35, -1.61, 0, 0, E, m); B(h, 0, .35, -2.98, -1.61, 0, 1.35, m); B(h, 0, .35, -2.98, -1.61, 3.0, E, m);
+  B(h, 6.3, 6.7, -8.81, -3.48, 0, E, m); B(h, 6.3, 6.7, -2.68, 0, 0, E, m); B(h, 6.3, 6.7, -3.48, -2.68, 0, 2.2, m); B(h, 6.3, 6.7, -3.48, -2.68, 3.3, E, m);
+  B(h, .35, 6.3, -8.81, -8.48, 0, E, std(0xe3b9a5)); B(h, .5, 2.9, -9.75, -8.81, 0, 3.3, std(0xe3b9a5));
+  B(h, .35, 4.85, -.36, 0, 0, E, m); B(h, 5.65, 6.3, -.36, 0, 0, E, m); B(h, 4.85, 5.65, -.36, 0, 2.9, E, m);
+  const g1 = G(1, 9, [0, 0, 0], 'maison'); B(g1, 4.85, 5.65, -.36, 0, 0, 1.65, uni(T.meuliere, 4.3, { color: 0xeadfcb })); B(g1, 4.85, 4.91, -.36, 0, 1.65, 2.9, m); B(g1, 5.6, 5.65, -.36, 0, 1.65, 2.9, m); B(g1, 4.91, 5.6, -.36, 0, 2.7, 2.9, M.blanc); B(g1, 4.91, 5.6, -.14, -.1, 1.65, 2.7, M.vitre); B(g1, 4.86, 5.65, -.1, .05, 1.6, 1.65, M.blanc);
+  const g2 = G(10, N, [0, 0, 0], 'maison'); B(g2, 4.85, 5.65, -.36, 0, 0, .52, m); B(g2, 4.65, 5.85, -.34, -.19, 2.70, 2.9, M.acier); B(g2, 4.65, 5.85, -.17, -.02, 2.70, 2.9, M.acier);
+  // gable, upstairs window and roof
+  const R = E + 3.35 * .625, sh = new THREE.Shape([[0, E], [6.7, E], [3.35, R]].map(p => new THREE.Vector2(...p))), trou = new THREE.Path([[2.87, 3.78], [3.82, 3.78], [3.82, 5.53], [2.87, 5.53]].map(p => new THREE.Vector2(...p)));
+  for (const t of [-.01, -8.81]) { const s2 = sh.clone(), geo = new THREE.ExtrudeGeometry(s2, { depth: .33, bevelEnabled: false }); uv(geo, 4.3); const o = mesh(h, geo, m); o.position.z = -t - (t < -1 ? .33 : 0) + .0; }
+  B(h, 2.80, 3.89, -.02, .015, 3.72, 5.62, M.blanc); B(h, 2.92, 3.77, .0, .02, 3.82, 5.5, M.vitre); B(h, 2.75, 3.94, -.05, .06, 3.70, 3.78, M.blanc);
+  for (const k of [0, 1]) { const x0 = k ? 7.05 : -.35, geo = new THREE.BufferGeometry(), y0 = E - .22 + .1, y1 = R + .1; const q = [V(x0, y0, .45), V(x0, y0, -9.25), V(3.35, y1, -9.25), V(3.35, y1, .45)]; geo.setFromPoints([q[0], q[1], q[2], q[0], q[2], q[3]]); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 10, 0, 10, 4.5, 0, 0, 10, 4.5, 0, 4.5], 2)); geo.computeVertexNormals(); const o = mesh(h, geo, M.tuile, false); o.castShadow = true; }
+  B(h, -.02, 6.72, -.0, .03, .5, .57, M.blanc); B(h, -.03, 0, -8.81, .03, .5, .57, M.blanc); B(h, .5, 1.1, -1.1, -.5, 5.2, 7.7, std(0xb08a6a));
+  B(h, .1, .16, -2.98, -1.61, 1.35, 3.0, M.blanc); B(h, .06, .1, -2.88, -2.33, 1.45, 2.9, M.vitre); B(h, .06, .1, -2.26, -1.71, 1.45, 2.9, M.vitre); tube(h, [[-.43, .45, 4.66], [-.43, -9.25, 4.66]], .13, M.zinc); tube(h, [[7.13, .45, 4.66], [7.13, -9.25, 4.66]], .13, M.zinc);
+  B(h, 6.7, 8.2, -9.1, -5.55, 0, 2.7, std(0xe3b9a5)); B(h, 6.68, 8.25, -9.15, -5.5, 2.7, 2.82, M.gris);
+  // floor of the house and inner partitions of the former bathroom
+  B(h, .35, 6.3, -8.48, -.36, .3, .54, M.cloison); for (const w of [[3.74, 3.84, -4.34, -.36, .55, 2.95]]) B(h, ...w, M.cloison);
+  const o1 = G(1, 9, [0, 0, 0], 'maison'); B(o1, 3.84, 4.0, -1.77, -1.69, .55, 2.95, M.cloison); B(o1, 4.7, 6.3, -1.77, -1.69, .55, 2.95, M.cloison);
+  const o2 = G(10, N, [0, 0, 0], 'maison'); B(o2, 3.84, 4.78, -1.77, -1.69, .55, 2.95, M.cloison); B(o2, 5.48, 6.3, -1.77, -1.69, .55, 2.95, M.cloison); B(o2, 4.78, 5.48, -1.75, -1.71, .55, 2.7, M.blanc); B(o2, 4.7, 4.77, -1.69, -.36, .55, 2.95, M.cloison);
+  B(o2, 3.95, 4.4, -.95, -.4, .9, .97, M.blanc); B(o2, 3.86, 4.08, -1.65, -1.25, 1.25, 1.38, M.blanc);
+  // cellar under the living room (extent to be surveyed)
+  const c = G(1, N, [0, 0, 0], 'terrain'); const cv = std(0x9c8f7c, { side: 1 }); B(c, 0, 3.74, -8.81, 0, -2.1, .3, cv);
+  B(c, .35, 3.6, -.36, -.0, -2.4, 0, M.meuliere); B(c, 3.6, 6.7, -.45, .06, -.7, 0, M.meuliere);
+}
+// what is in the way on the north facade: two downpipes, a round vent, a cellar grating
+{ const g = G(1, 1); tube(g, [[-.43, .3, 4.62], [.22, .09, 4.3], [.22, .09, .05]], .09, M.rouge); tube(g, [[7.13, .3, 4.62], [6.05, .09, 4.3], [6.05, .09, .05]], .09, M.rouge);
+  const v = mesh(g, new THREE.CylinderGeometry(.09, .09, .06, 24), M.rouge); v.rotation.x = Math.PI / 2; v.position.copy(V(6.42, 2.65, .03)); B(g, 2.9, 3.4, 0, .03, .12, .34, M.rouge); }
+
+// ------------------------------------------------------------------ ground: lawn, layers seen from inside, roots
+const herbe = G(1, N, [0, 0, 0], 'herbe'), solT = G(1, N, [0, 0, 0], 'terrain');
+const pelouse = new THREE.MeshStandardMaterial({ map: T.herbe, roughness: 1, transparent: true, side: 2 });
+{ const s = new THREE.Shape([[-7, -10.5], [8.3, -10.5], [8.3, 8.2], [-7, 8.2]].map(p => new THREE.Vector2(...p))); s.holes.push(new THREE.Path([[.02, -8.8], [.02, -.02], [6.68, -.02], [6.68, -8.8]].map(p => new THREE.Vector2(...p))));
+  const geo = new THREE.ShapeGeometry(s); geo.rotateX(-Math.PI / 2); const u = geo.attributes.uv, p = geo.attributes.position; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6); const o = new THREE.Mesh(geo, pelouse); o.receiveShadow = true; o.position.y = -.005; herbe.add(o);
+  for (const [y0, y1, c] of [[-.3, 0, 0x6b5138], [-2.5, -.3, 0xb48a5a], [-4.5, -2.5, 0xc79a68], [-6.6, -4.5, 0xe0d6bd]]) { const m = std(c, { side: 1, roughness: 1 }); const geo = new THREE.BoxGeometry(15.3, y1 - y0, 18.7); geo.translate(.65, (y0 + y1) / 2, 1.15); const o = new THREE.Mesh(geo, y0 < -6 ? [m, m, new THREE.MeshBasicMaterial({ visible: false }), m, m, m] : [m, m, new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshBasicMaterial({ visible: false }), m, m]); o.receiveShadow = true; solT.add(o); } }
+const racines = G(1, N, [0, 0, 0], 'racines');
+gr = 4243;
+for (const [tr, n, L] of [['noisetier', 17, 4.2], ['figuier1', 12, 4.4], ['figuier2', 9, 3.8]]) { const a = D.arbres.find(x => x.id === tr); for (let i = 0; i < n; i++) {
+  let th = i / n * 6.283 + rnd() * .3, p = V(a.s + Math.cos(th) * a.d * .4, .02, a.t + Math.sin(th) * a.d * .4); const pts = [p.clone()], l = L * (.6 + rnd() * .5); let y = 0;
+  for (let k = 0; k < 9; k++) { th += (rnd() - .5) * .5; y = Math.max(-.85, y - (k < 3 ? .11 : .03 + rnd() * .06)); p = V(p.x + Math.cos(th) * l / 9, y, -p.z + Math.sin(th) * l / 9);
+    if (-p.z < .12 && p.x > -.1) break;
+    for (const q of D.PILES) { const dx = p.x - q[1], dt = -p.z - q[2], d = Math.hypot(dx, dt); if (d < .26) { p.x += dx / d * (.26 - d); p.z -= dt / d * (.26 - d); } } pts.push(p.clone()); }
+  if (pts.length < 3) continue; const c = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(c, 30, 1, 7), P0 = geo.attributes.position, r0 = .035 + rnd() * .025;
+  for (let j = 0; j <= 30; j++) { const c0 = c.getPointAt(j / 30), r = r0 * (1 - j / 30 * .85); for (let k = 0; k <= 7; k++) { const ix = j * 8 + k; P0.setXYZ(ix, c0.x + (P0.getX(ix) - c0.x) * r, c0.y + (P0.getY(ix) - c0.y) * r, c0.z + (P0.getZ(ix) - c0.z) * r); } }
+  geo.computeVertexNormals(); mesh(racines, geo, M.racine, false); } }
+
+// ------------------------------------------------------------------ trees of the owner, pruned along the extension
+const souches = G(1, N, [0, 0, 0], 'souches');
+const bois = G(1, N, [0, 0, 0], 'arbres'), feuil = G(1, N, [0, 0, 0], 'arbres'), jardin = [];
+for (const d of D.arbresPage) { const a0 = D.arbres.find(x => x.id === d.id); if (a0.s < -7.4 || a0.t < -10 || a0.t > 9) continue; if (ARBRES.ESPECES[d.type]?.haie) continue;
+  const lim = a0.t > 4 ? { t: [0, -1], place: (x, z) => { const s = a0.s + x, t = a0.t - z; return t - (s > -.25 ? 3.9 : 3.9 + (s + .25) * 1.1); } } : null;
+  const a = ARBRES.creer(THREE, { ...d }, lim); a.bois.position.copy(V(a0.s, 0, a0.t)); a.feuilles.position.copy(a.bois.position); if (a0.t > 2) { const r = a0.d / 2, n = d.type === 'noisetier' ? 15 : 1; for (let i = 0; i < n; i++) { const th = i * 2.4, q = n > 1 ? r * .85 * Math.sqrt(i / n) : 0, rr = n > 1 ? .055 : r; const c = mesh(souches, new THREE.CylinderGeometry(rr * .9, rr, .75, 16), M.racine); c.position.copy(V(a0.s + Math.cos(th) * q, .375, a0.t + Math.sin(th) * q)); } } bois.add(a.bois); feuil.add(a.feuilles); jardin.push(a); }
+
+// ------------------------------------------------------------------ step 2: protections
+{ const g = G(2, 10, [0, 0, 0], 'protections'), fil = std(0xf07b1d, { transparent: true, opacity: .42, side: 2 });
+  const clot = pts => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.4)); for (let k = 0; k <= n; k++) { const s = a[0] + (b[0] - a[0]) * k / n, t = a[1] + (b[1] - a[1]) * k / n; tube(g, [[s, t, 0], [s, t, 1.25]], .05, M.sapin); } const o = new THREE.Mesh(new THREE.PlaneGeometry(l, 1.0), fil); o.position.copy(V((a[0] + b[0]) / 2, .65, (a[1] + b[1]) / 2)); o.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(o); } };
+  clot([[6.2, 4.25], [2.0, 4.25], [2.0, 5.7]]); clot([[-3.3, 4.6], [.55, 4.6], [.55, 6.8]]); clot([[-3.3, 4.6], [-3.3, 6.8]]);
+  const pl = G(2, 10, [0, 0, 0], 'protections'); for (let i = 0; i < 12; i++) B(pl, -2.4 - (i % 2) * 1.25, -1.2 - (i % 2) * 1.25, -10.3 + Math.floor(i / 2) * 2.45, -7.9 + Math.floor(i / 2) * 2.45, .0, .03, M.gris);
+  // downpipes moved to the side facades, cellar vent carried under the extension
+  const e = G(2, N); for (const r of D.ROUTES.slice(-2)) tube(e, r[2].map((p, i) => [p[0], p[1], p[2]]), .09, M.zinc); }
+// ------------------------------------------------------------------ step 3: piles and drilling rig
+const pieux = G(3, N, [0, -.0, 0], 'pieux');
+for (const [n, s, t] of D.PILES) { tube(pieux, [[s, t, -6], [s, t, -.02]], .15, M.coulis); tube(pieux, [[s, t, -2.5], [s, t, 0]], .2, M.gaine); tube(pieux, [[s, t, -.1], [s, t, .1]], .07, M.acier); }
+{ const g = G(3, 3), s = 3.6, t = 3.25; for (const k of [-.36, .22]) B(g, s + k - .02, s + k + .16, t - .55, t + .75, .03, .3, M.noir); B(g, s - .32, s + .32, t - .35, t + .75, .3, .85, M.jaune); B(g, s - .1, s + .1, t - .62, t - .46, .05, 2.3, M.acier); tube(g, [[s, 2.4, 0], [s, 2.4, 2.3]], .09, M.gris); B(g, s - .15, s + .15, 2.28, 2.62, 1.75, 2.1, M.jaune); B(g, s - .06, s + .06, 2.5, t - .5, 1.85, 1.98, M.acier); B(g, -1.9, -1.0, 1.4, 2.4, .03, .85, M.gris); tube(g, [[-1.3, 2.4, .6], [-.6, 3.0, .06], [1.6, 3.4, .06], [3.4, 3.6, .35]], .05, M.noir); }
+// ------------------------------------------------------------------ step 4: galvanised beams
+const y = D.Y, acier = G(4, N, [0, -.0, 0], 'structure');
+for (const [n, s, t] of D.PILES) { B(acier, s - .1, s + .1, t - .1, t + .1, .095, .112, M.acier); for (const k of [-1, 1]) tube(acier, [[s + k * .07, t, .1], [s + k * .07, t, y.hea0]], .02, M.acier); }
+for (const s of D.LINES) { const t0 = .05, t1 = 3.40; B(acier, s - .07, s + .07, t0, t1, y.hea0, y.hea0 + .0085, M.acier); B(acier, s - .07, s + .07, t0, t1, y.hea1 - .0085, y.hea1, M.acier); B(acier, s - .003, s + .003, t0, t1, y.hea0, y.hea1, M.acier); }
+// ------------------------------------------------------------------ step 5: timber floor
+const sol = G(5, N, [0, .0, 0], 'structure'), solI = G(5, N, [0, .25, 0], 'structure'), solD = G(5, N, [0, .6, 0], 'structure');
+B(sol, .03, 6.67, .04, 3.42, y.hea1 - .002, y.hea1 + .004, M.noir);
+const tSol = i => i === 7 ? 3.11 : .07 + i * (3.34 / 8);
+for (let i = 0; i <= 8; i++) { const t = tSol(i); B(sol, .11, 6.59, t - .03, t + .03, y.hea1, y.sol1, M.sapin); if (i < 8) B(solI, .11, 6.59, t + .032, tSol(i + 1) - .032, y.hea1 + .005, y.sol1, M.laine, false); }
+B(sol, .11, .16, .04, 3.42, y.hea1, y.sol1, M.bl); B(sol, 6.54, 6.59, .04, 3.42, y.hea1, y.sol1, M.bl);
+B(solD, .11, 6.59, .04, 3.42, y.sol1, y.osb, M.osb);
+// ------------------------------------------------------------------ walls: layers cut around the openings
+const OUV = { W: [[D.PF[0], D.PF[1], D.PF[2] - .06, D.PF[3]]], N: [[D.DESK[0], D.DESK[1], D.DESK[2], D.DESK[3]], [D.BATH[0], D.BATH[1], D.BATH[2], D.BATH[3]]], E: [] }, LON = { W: [.03, 3.5], N: [0, 6.7], E: [.03, 3.5] };
+const mur = (g, w, a0, a1, y0, y1, d0, d1, mat, ar = true) => w === 'W' ? B(g, d0, d1, a0, a1, y0, y1, mat, ar) : w === 'E' ? B(g, 6.7 - d1, 6.7 - d0, a0, a1, y0, y1, mat, ar) : B(g, a0, a1, 3.5 - d1, 3.5 - d0, y0, y1, mat, ar);
+function couche(g, w, y0, y1, d0, d1, mat) { const [a, b] = LON[w], k = w === 'N' ? [a + d0, b - d0] : [a, b - d0], xs = [k[0], ...OUV[w].flatMap(o => [o[0], o[1]]), k[1]]; for (let i = 0; i + 1 < xs.length; i++) { const o = OUV[w].find(q => q[0] === xs[i]); if (!o) mur(g, w, xs[i], xs[i + 1], y0, y1, d0, d1, mat); else { if (o[2] > y0) mur(g, w, o[0], o[1], y0, o[2], d0, d1, mat); mur(g, w, o[0], o[1], o[3], y1, d0, d1, mat); } } }
+const DIR = { W: [-1, 0, 0], N: [0, 0, -1], E: [1, 0, 0] }, ACR = 3.46;
+const ossat = {}, voile = {};
+for (const w of 'WNE') { const e = DIR[w], g = ossat[w] = G(6, N, e.map(x => x * .9), 'structure'), [a, b] = LON[w], d0 = .107, d1 = .252, hp = 2.98;
+  mur(g, w, a + .02, b - .11, y.osb, y.osb + .045, d0, d1, M.sapin); mur(g, w, a + .02, b - .11, hp - .045, hp, d0, d1, M.sapin); mur(g, w, a + .02, b - .11, ACR - .045, ACR, d0, d1, M.sapin);
+  for (let x = a + .13; x < b - .1; x += .58) { const o = OUV[w].find(q => x > q[0] - .05 && x < q[1] + .05); if (!o) mur(g, w, x - .0225, x + .0225, y.osb + .045, ACR - .045, d0, d1, M.sapin); else { if (o[2] > .8) mur(g, w, x - .0225, x + .0225, y.osb + .045, o[2] - .05, d0, d1, M.sapin); mur(g, w, x - .0225, x + .0225, o[3] + .2, ACR - .045, d0, d1, M.sapin); } }
+  for (const o of OUV[w]) { for (const x of [o[0] - .03, o[1] + .03]) mur(g, w, x - .0225, x + .0225, y.osb + .045, hp - .045, d0, d1, M.sapin); mur(g, w, o[0] - .05, o[1] + .05, o[3], o[3] + .2, d0, d1, M.bl); if (o[2] > .8) mur(g, w, o[0], o[1], o[2] - .05, o[2], d0, d1, M.sapin); }
+  const v = voile[w] = G(6, N, e.map(x => x * .55), 'structure'); couche(v, w, y.osb, 2.97, .252, .264, M.osb); }
+{ // two inner bearing lines: posts and glulam beams, load-free from the stone wall
+  const g = G(6, N, [0, 0, 0], 'structure'); for (const [s, ts] of [[3.6, [.09, 1.10, 3.17]], [4.8, [.09, 1.10, 3.17]]]) { for (const t of ts) B(g, s - .045, s + .045, t - .045, t + .045, y.osb, 2.78, M.bl); B(g, s - .045, s + .045, .045, 3.25, 2.78, 2.98, M.bl); }
+  const h = G(6, N, [0, 0, .35], 'structure'); for (let s = .35; s < 6.5; s += .6) if (s < 4.8 || s > 5.7) B(h, s - .0225, s + .0225, .035, .08, y.osb, 2.97, M.sapin); B(h, .3, 4.82, .035, .08, y.osb, y.osb + .045, M.sapin); B(h, 5.68, 6.4, .035, .08, y.osb, y.osb + .045, M.sapin);
+  const j = G(6, N, [0, 0, 0], 'structure'); B(j, 0, .26, .003, .032, .27, 3.46, M.joint); B(j, 6.44, 6.7, .003, .032, .27, 3.46, M.joint); }
+// ------------------------------------------------------------------ step 7: roof
+{ const S = [.26, 6.44], c = G(7, N, [0, 1.0, 0], 'toit'); for (let i = 0; i < 3; i++) P(c, S[0] - .14 + i * 2.17, S[0] - .14 + (i + 1) * 2.17 - .008, .035, 3.39, 0, y.clt, M.clt);
+  const i = G(7, N, [0, 1.5, 0], 'toit'); for (let k = 0; k < 5; k++) P(i, S[0] + k * 1.236, S[0] + (k + 1) * 1.236 - .006, .035, 3.24, y.clt + .004, y.iso, M.pir);
+  const e = G(7, N, [0, 1.95, 0], 'toit'); P(e, S[0], S[1], .035, 3.24, y.clt + y.iso + .005, y.etan, M.etan);
+  B(e, .245, .26, .03, 3.25, 3.22, 3.47, M.etan); B(e, 6.44, 6.455, .03, 3.25, 3.22, 3.47, M.etan); B(e, .25, 6.45, 3.235, 3.25, 3.1, 3.47, M.etan); B(e, .26, 6.44, .032, .047, 3.2, 3.57, M.etan);
+  const z = G(7, N, [0, 2.2, 0], 'toit'); B(z, 0, 6.7, 0, .055, 3.565, 3.60, M.zinc); B(z, 0, 6.7, .05, .058, 3.47, 3.57, M.zinc);
+  const q = G(7, N, [0, 1.95, 0], 'toit'); for (const s of [.25, 6.45]) { B(q, s - .13, s + .13, 3.5, 3.66, 3.13, 3.35, M.zinc); } }
+// ------------------------------------------------------------------ step 8: outer insulation, membrane, battens, windows
+for (const w of 'WNE') { const e = DIR[w], f = G(8, N, e.map(x => x * 1.5), 'facade'), p = G(8, N, e.map(x => x * 1.85), 'facade'), t = G(8, N, e.map(x => x * 2.2), 'facade'), [a, b] = LON[w];
+  couche(f, w, .30, ACR, .072, .107, M.fibre); couche(p, w, .30, ACR, .069, .072, M.noir);
+  const libre = x => !OUV[w].some(q => x > q[0] - .04 && x < q[1] + .04);
+  for (let x = a + .1; x < b - .05; x += .585) { const o = OUV[w].find(q => x > q[0] - .03 && x < q[1] + .03); if (!o) mur(t, w, x - .025, x + .025, .52, 3.44, .049, .069, M.sapin, false); else { if (o[2] > .8) mur(t, w, x - .025, x + .025, .52, o[2] - .03, .049, .069, M.sapin, false); mur(t, w, x - .025, x + .025, o[3] + .03, 3.44, .049, .069, M.sapin, false); } }
+  for (const yy of [.60, 1.15, 1.70, 2.25, 2.78, 3.36]) { let x0 = a + .05; for (const o of OUV[w].filter(o => yy > o[2] - .04 && yy < o[3] + .04)) { mur(t, w, x0, o[0] - .02, yy - .03, yy + .03, .022, .049, M.sapin, false); x0 = o[1] + .02; } mur(t, w, x0, b - .03, yy - .03, yy + .03, .022, .049, M.sapin, false); } }
+{ const f = (w, o, n, ex) => { const g = G(8, N, ex, 'facade'), [a, b, c, d] = o, d0 = .10, d1 = .17; for (const x of [a, b - .07]) mur(g, w, x, x + .07, c, d, d0, d1, M.blanc); mur(g, w, a, b, c, c + .07, d0, d1, M.blanc); mur(g, w, a, b, d - .07, d, d0, d1, M.blanc); if (n === 2) mur(g, w, (a + b) / 2 - .05, (a + b) / 2 + .05, c, d, d0, d1, M.blanc); mur(g, w, a + .07, b - .07, c + .07, d - .07, .13, .14, M.verre, false); mur(g, w, a - .02, b + .02, c - .025, c, -.03, .12, M.zinc);
+    for (const x of [[a - .02, a], [b, b + .02]]) mur(g, w, x[0], x[1], c, d, 0, .11, M.zinc); mur(g, w, a - .02, b + .02, d, d + .02, 0, .11, M.zinc); };
+  f('W', OUV.W[0], 2, [-1.5, 0, 0]); f('N', OUV.N[0], 1, [0, 0, -1.5]); f('N', OUV.N[1], 1, [0, 0, -1.5]); }
+// ------------------------------------------------------------------ step 9: networks
+const nets = {}; for (const [k, d, pts] of D.ROUTES.slice(0, -2)) { const g = G(9, N, [0, 0, 0], 'net_' + k); tube(g, pts, Math.max(d, .032), nets[k] ||= std(D.NETS[k][1], { roughness: .5, emissive: D.NETS[k][1], emissiveIntensity: .16 })); }
+{ const g = G(9, N, [0, 0, 0], 'net_eu'); B(g, 7.13, 7.57, .13, .57, -.6, .02, M.beton); const e = G(9, N, [0, 0, 0], 'net_ep'); B(e, 7.17, 7.53, .72, 1.08, -.6, .02, M.beton);
+  const t = G(9, N, [0, 0, 0], 'net_el'); B(t, 6.24, 6.39, .3, .8, 1.35, 2.05, M.blanc); const v = G(9, N, [0, 0, 0], 'net_va'); B(v, 5.75, 6.12, .66, 1.02, 2.80, 2.97, nets.va); }
+// ------------------------------------------------------------------ step 10: inside
+{ const g = G(10, N, [0, .0, 0], 'interieur'), Y0 = .55, H = 2.95; B(g, .31, 3.6, .1, 3.19, .491, Y0, M.parquet); B(g, 3.6, 4.8, .1, 3.19, .491, Y0, M.parquet); B(g, 4.8, 6.39, .1, 1.1, .491, Y0, M.parquet); B(g, 4.85, 6.39, 1.15, 3.19, .491, Y0, M.carrelage); B(g, 4.85, 5.65, -.36, .1, .5, Y0, M.sapin);
+  const c = (a, b, d, e) => B(g, a, b, d, e, Y0, H, M.platre); c(3.55, 3.65, .1, .15); c(3.55, 3.65, .95, 1.15); B(g, 3.55, 3.65, .15, .95, 2.7, H, M.platre); c(3.65, 5.0, 1.05, 1.15); c(5.7, 6.4, 1.05, 1.15); B(g, 5.0, 5.7, 1.05, 1.15, 2.7, H, M.platre); c(4.75, 4.85, 1.15, 3.2); c(.31, 4.85, .08, .1); c(5.65, 6.39, .08, .1);
+  B(g, 3.59, 3.61, 1.15, 3.2, Y0, H, M.verre); for (const t of [1.15, 1.6, 2.1, 2.55, 3.15]) B(g, 3.57, 3.63, t, t + .04, Y0, H, M.noir, false); for (const yy of [Y0, 1.55, H - .04]) B(g, 3.57, 3.63, 1.15, 3.2, yy, yy + .04, M.noir, false);
+  B(g, 4.88, 5.62, -.12, -.06, .57, 2.68, M.blanc); B(g, 1.55, 3.55, 1.0, 2.6, .75, 1.1, M.tissu); B(g, 3.0, 3.5, 1.1, 1.75, 1.1, 1.22, M.blanc); B(g, 3.0, 3.5, 1.85, 2.5, 1.1, 1.22, M.blanc); B(g, .32, 1.45, .12, .72, Y0, 2.9, M.clt); B(g, 4.25, 4.73, 1.2, 3.15, 1.25, 1.29, M.clt);
+  B(g, 5.5, 6.38, 2.3, 3.18, .552, .565, M.blanc); B(g, 5.48, 5.5, 2.3, 3.18, .56, 2.55, M.verre); B(g, 4.88, 5.3, 2.62, 3.05, .88, .97, M.blanc); B(g, 4.86, 5.32, 3.02, 3.19, Y0, 1.75, M.platre); B(g, 5.85, 6.38, 1.17, 1.7, .95, 1.4, M.clt); B(g, 5.85, 6.38, 1.17, 1.7, 1.4, 1.45, M.blanc);
+  for (const w of 'WNE') { const i = G(10, N, DIR[w].map(x => x * .3), 'plaques'); couche(i, w, Y0, H, .294, .3065, M.platre); } const pf = G(10, N, [0, .7, 0], 'plaques'); B(pf, .31, 6.39, .09, 3.19, 2.95, 2.963, M.platre); }
+// ------------------------------------------------------------------ step 11: larch, sedum, copings, plinth, terrace
+{ for (const w of 'WNE') { const g = G(11, N, DIR[w].map(x => x * 2.7), 'bardage'), [a, b] = LON[w]; for (let x = a + .004; x < b - .03; x += .078) { const x1 = Math.min(x + .07, b), o = OUV[w].find(q => x1 > q[0] - .02 && x < q[1] + .02); if (!o) mur(g, w, x, x1, .535, 3.45, 0, .022, M.larch, false); else { if (o[2] > .8) mur(g, w, x, x1, .535, o[2] - .026, 0, .022, M.larch, false); mur(g, w, x, x1, o[3] + .022, 3.45, 0, .022, M.larch, false); } }
+    mur(g, w, a, b, 3.45, 3.5, -.03, .3, M.zinc); mur(g, w, a, b, .03, .505, .01, .035, M.soub); mur(g, w, a, b, .505, .53, -.015, .06, M.zinc); for (let x = a + .5; x < b - .4; x += 1.15) mur(g, w, x, x + .5, .10, .22, .004, .012, M.gris, false); }
+  const v = G(11, N, [0, 2.5, 0], 'toit'); P(v, .56, 6.14, .33, 2.94, y.clt + y.iso + .016, y.veg, M.sedum); P(v, .262, 6.438, .05, .32, y.clt + y.iso + .016, .05, M.gravier); P(v, .262, 6.438, 2.95, 3.234, y.clt + y.iso + .016, .05, M.gravier); P(v, .262, .55, .32, 2.95, y.clt + y.iso + .016, .05, M.gravier); P(v, 6.15, 6.438, .32, 2.95, y.clt + y.iso + .016, .05, M.gravier);
+  const d = G(11, N, [0, 0, 0], 'terrasse'); for (let t = -3; t < 3.45; t += .145) B(d, -2.25, -.02, t, t + .138, .425, .45, M.larch, false); for (const s of [-2.2, -1.5, -.8, -.1]) { B(d, s - .03, s + .03, -3, 3.5, .30, .425, M.sapin); for (const t of [-2.7, -1.2, .3, 1.8, 3.2]) B(d, s - .1, s + .1, t - .1, t + .1, 0, .30, M.beton); } B(d, -2.61, -2.25, -3, 3.5, .20, .225, M.larch); for (const t of [-2.7, -1.2, .3, 1.8, 3.2]) B(d, -2.55, -2.3, t - .1, t + .1, 0, .2, M.beton); }
+
+// ------------------------------------------------------------------ labels: [step from, to, text, anchor (s,y,t), offset in px, warning]
+const LABS = [
+  [1, 1, 'Descente ouest à déplacer', [.22, 2.4, .09], [-120, -60], 1], [1, 1, 'Descente est à déplacer', [6.05, 3.4, .09], [120, -50], 1], [1, 1, 'Bouche ronde à identifier', [6.42, 2.65, .05], [140, 20], 1], [1, 1, 'Grille de cave à prolonger', [3.15, .23, .04], [-60, 90], 1], [1, 1, 'Fenêtre qui devient la porte', [5.25, 2.1, 0], [150, 90]],
+  [2, 2, 'Clôture à 1,50 m des troncs quand c\'est possible', [3.4, 1.1, 4.25], [60, 110]], [2, 2, 'Descentes passées sur les côtés', [-.2, 2.9, -.35], [-110, -60]], [2, 2, 'Plaques de roulage', [-2.4, .03, -1.0], [-80, 60]],
+  [3, 3, 'Gaine de 2,50 m : le pieu glisse dans l\'argile', [.25, -1.4, 3.2], [-150, 10]], [3, 3, 'Scellement de 3,50 m', [.25, -4.4, 3.2], [-130, 30]], [3, 3, 'Racines conservées', [2.6, -.35, 3.3], [70, 80]], [3, 3, 'Mini-foreuse', [3.6, 2.0, 2.45], [90, -60]],
+  [4, 4, 'HEA 140 galvanisé', [4.8, .27, 3.1], [90, 60]], [4, 4, 'Platine réglable', [.25, .1, 3.2], [-110, 60]], [4, 4, 'Aucun appui sur la maison', [2.0, .5, .02], [-150, -70]],
+  [5, 5, 'Solives 60 × 200', [1.4, .45, 3.4], [-90, 80]], [5, 5, 'OSB 22 mm', [3.4, .49, 1.8], [40, -110]],
+  [6, 6, 'Ossature 45 × 145', [1.8, 2.0, 3.4], [-60, 110]], [6, 6, 'Poutre lamellé-collé', [3.6, 2.9, 1.7], [90, -110]], [6, 6, 'Joint souple 30 mm', [.05, 2.6, .02], [-120, -50], 1],
+  [7, 7, 'Isolant PIR + étanchéité', [2.2, 3.3, 1.8], [-60, -110]], [7, 7, 'Relevé et bavette en zinc', [5.4, 3.6, .04], [90, -90]], [7, 7, 'Évacuation nord-ouest', [.25, 3.25, 3.6], [-90, 60]],
+  [8, 8, 'Pare-pluie noir + tasseaux', [2.2, 1.8, 3.5], [30, 130]], [8, 8, 'Porte-fenêtre 1,80 × 2,15', [.1, 1.7, 1.75], [-130, -90]],
+  [9, 9, 'Regard neuf', [7.35, .02, .35], [90, 40]], [9, 9, 'Tableau secondaire', [6.3, 1.8, .55], [110, -50]], [9, 9, 'Chute des WC', [5.1, .3, 2.92], [-40, 120]],
+  [10, 10, 'Porte acoustique', [5.25, 2.4, -.1], [130, -80]], [10, 10, 'Verrière du bureau', [3.6, 2.6, 2.2], [-130, -60]], [10, 10, 'Linteau : 2 profilés', [4.8, 2.8, -.2], [-120, -110]],
+];
+const svg = document.querySelector('#labs svg'), divs = LABS.map(l => { const d = document.createElement('div'); d.className = 'lab' + (l[5] ? ' w' : ''); d.textContent = l[2]; $('labs').append(d); const n = document.createElementNS('http://www.w3.org/2000/svg', 'line'); n.setAttribute('stroke', l[5] ? '#c0392b' : '#2d3436'); n.setAttribute('stroke-width', 1.3); svg.append(n); return [d, n]; });
+
+// ------------------------------------------------------------------ state
+const LAYS = { maison: 'Maison existante', fantome: 'Maison transparente', herbe: 'Pelouse', terrain: 'Coupe du sol', racines: 'Racines (hypothèse)', arbres: 'Arbres', feuilles: 'Feuillage', protections: 'Protections de chantier', pieux: 'Micropieux', structure: 'Structure', toit: 'Toiture', facade: 'Isolation, pare-pluie, fenêtres', bardage: 'Bardage', interieur: 'Aménagement intérieur', plaques: 'Plaques de plâtre', terrasse: 'Terrasse', etiquettes: 'Étiquettes' };
+const on = Object.fromEntries([...Object.keys(LAYS), ...Object.keys(D.NETS).map(k => 'net_' + k)].map(k => [k, true]));
+let ph = Math.min(N, Math.max(1, +(Q.get('ph') || 11))), ecl = +(Q.get('ecl') || 0), cn = +(Q.get('cn') || 0), cw = +(Q.get('cw') || 0);
+// what each step switches off so that its subject stays visible
+const CACHE = { 1: ['racines', 'terrain', 'arbres'], 2: ['racines', 'terrain', 'arbres'], 3: ['arbres'] }; for (let i = 4; i <= 10; i++) CACHE[i] = ['terrain', 'arbres', 'racines']; CACHE[9].push('toit', 'facade', 'structure', 'plaques', 'bardage'); CACHE[10].push('toit', 'plaques', 'structure', 'facade'); CACHE[10].push(...Object.keys(D.NETS).filter(k => k !== 'ep').map(k => 'net_' + k)); CACHE[11] = ['terrain', 'racines', 'feuilles'];
+const fant = new Map(); parts.filter(p => p.lay === 'maison').forEach(p => p.g.traverse(o => { if (o.isMesh) { const c = o.material.clone(); c.transparent = true; c.opacity = .13; c.depthWrite = false; fant.set(o, [o.material, c]); } }));
+function maj() {
+  const coupes = []; if (cn > 0) coupes.push(new THREE.Plane(new THREE.Vector3(0, 0, 1), 8.2 - cn * 9.2)); if (cw > 0) coupes.push(new THREE.Plane(new THREE.Vector3(1, 0, 0), 4 - cw * 11));
+  renderer.clippingPlanes = coupes;
+  for (const p of parts) { p.g.visible = ph >= p.a && ph <= p.b && (!p.lay || on[p.lay] !== false); p.g.position.set(p.ex[0] * ecl, p.ex[1] * ecl, p.ex[2] * ecl); }
+  nets.ep.color.set(ph > 9 ? 0x9fa8ac : D.NETS.ep[1]); nets.ep.emissiveIntensity = ph > 9 ? 0 : .16; M.joint.color.set(ph > 10 ? 0x8f989c : 0xe4572e);
+  feuil.visible = on.arbres && on.feuilles; souches.visible = !on.arbres; for (const [o, [a, b]] of fant) { o.material = on.fantome ? b : a; o.castShadow = !on.fantome; for (const c of o.children) c.visible = !on.fantome || true; }
+  pelouse.opacity = on.terrain ? .22 : 1; pelouse.depthWrite = !on.terrain;
+  document.querySelectorAll('#steps button').forEach((b, i) => b.classList.toggle('on', i === ph - 1)); document.querySelectorAll('[data-l]').forEach(c => c.checked = on[c.dataset.l]);
+  const p = D.PHASES[ph - 1]; $('info').innerHTML = `${p[2]}<br><b class="s">Point d'arrêt :</b> ${p[3]}.`; $('ecl').value = ecl; $('cn').value = cn; $('cw').value = cw;
+}
+function etape(n, cam = true) { ph = n; for (const k in on) on[k] = true; on.fantome = false; for (const k of CACHE[n] || []) on[k] = false; if (n === 3 || n === 9 || n === 10) on.fantome = true; if (cam) vue(...D.PHASES[n - 1][4]); maj(); }
+function vue(a, b) { const m = innerWidth / innerHeight < 1.2 ? 1.45 : 1; controls.target.copy(V(...b)); camera.position.copy(V(...a)).sub(controls.target).multiplyScalar(m).add(controls.target); controls.update(); }
+$('steps').innerHTML = D.PHASES.map((p, i) => `<button data-i="${i + 1}"><i>${i + 1}</i>${p[0]}<small>${i ? 'S' + (p[1][0] + 1) + '–' + p[1][1] : 'avant'}</small></button>`).join('');
+$('steps').onclick = e => { const b = e.target.closest('button'); if (b) etape(+b.dataset.i); };
+$('lays').innerHTML = Object.entries(LAYS).map(([k, v]) => `<label class="c"><input type="checkbox" data-l="${k}">${v}</label>`).join(''); $('nets').innerHTML = Object.entries(D.NETS).map(([k, v]) => `<label class="c"><input type="checkbox" data-l="net_${k}"><i style="background:${v[1]}"></i>${v[0]}</label>`).join('');
+$('ui').addEventListener('change', e => { if (e.target.dataset.l) { on[e.target.dataset.l] = e.target.checked; maj(); } });
+$('ecl').oninput = e => { ecl = +e.target.value; maj(); }; $('cn').oninput = e => { cn = +e.target.value; maj(); }; $('cw').oninput = e => { cw = +e.target.value; maj(); };
+let jeu = null; $('prev').onclick = () => etape(ph > 1 ? ph - 1 : N); $('next').onclick = () => etape(ph < N ? ph + 1 : 1); $('play').onclick = () => { if (jeu) { clearInterval(jeu); jeu = null; $('play').textContent = 'Lecture'; } else { etape(1); jeu = setInterval(() => ph < N ? etape(ph + 1) : $('play').click(), 3500); $('play').textContent = 'Pause'; } };
+$('v0').onclick = () => vue(...D.PHASES[ph - 1][4]); $('v1').onclick = () => vue([3.3, 15, 1.2], [3.3, 0, 1.19]); $('v2').onclick = () => { on.terrain = on.racines = on.fantome = true; on.feuilles = false; maj(); vue([-6.5, -.6, 11], [3.2, -2.4, 1]); };
+etape(ph); for (const k of (Q.get('off') || '').split(',')) if (k) on[k] = false; for (const k of (Q.get('on') || '').split(',')) if (k) on[k] = true;
+if (Q.get('ui') === '0') $('ui').style.display = 'none'; if (Q.get('lab') === '0') on.etiquettes = false;
+if (Q.get('cam')) { const c = Q.get('cam').split(',').map(Number); vue(c.slice(0, 3), c.slice(3)); } if (Q.get('fov')) { camera.fov = +Q.get('fov'); camera.updateProjectionMatrix(); }
+if (Q.get('mois')) jardin.forEach(a => a.mois(+Q.get('mois'))); maj();
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+// the panel covers the left part: shift the picture
+function cadre() { const w = $('ui').style.display === 'none' || innerWidth < 700 ? 0 : 340; camera.setViewOffset(innerWidth, innerHeight, -w / 2, 0, innerWidth, innerHeight); }
+const v3 = new THREE.Vector3();
+function boucle() { requestAnimationFrame(boucle); controls.update(); cadre(); renderer.render(scene, camera);
+  LABS.forEach((l, i) => { const [d, n] = divs[i], v = on.etiquettes && ph >= l[0] && ph <= l[1] && ecl < .05; d.style.display = n.style.display = v ? '' : 'none'; if (!v) return; v3.copy(V(...l[3])).project(camera); const x = (v3.x + 1) / 2 * innerWidth, yy = (1 - v3.y) / 2 * innerHeight, k = innerHeight / 860; let X = x + l[4][0] * k, Y1 = yy + l[4][1] * k; const w = d.offsetWidth / 2 + 6; X = Math.max(w + ($('ui').style.display === 'none' ? 0 : 350), Math.min(innerWidth - w, X)); Y1 = Math.max(16, Math.min(innerHeight - 16, Y1)); d.style.left = X + 'px'; d.style.top = Y1 + 'px'; n.setAttribute('x1', x); n.setAttribute('y1', yy); n.setAttribute('x2', X); n.setAttribute('y2', Y1); }); }
+$('wait').remove(); boucle(); window.CHANTIER = { on, maj, etape, parts, scene };
+</script></body></html>
