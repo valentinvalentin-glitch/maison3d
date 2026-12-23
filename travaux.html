@@ -672,7 +672,7 @@ const svg = document.querySelector('#labs svg'), divs = LABS.map(l => { const d 
 // ------------------------------------------------------------------ state
 const LAYS = { maison: 'Maison existante', fantome: 'Maison transparente', herbe: 'Pelouse', terrain: 'Coupe du sol', racines: 'Racines (hypothèse)', arbres: 'Arbres', feuilles: 'Feuillage', protections: 'Protections de chantier', pieux: 'Micropieux', structure: 'Structure', toit: 'Toiture', facade: 'Isolation, pare-pluie, fenêtres', bardage: 'Bardage', interieur: 'Aménagement intérieur', plaques: 'Plaques de plâtre', terrasse: 'Terrasse', etiquettes: 'Étiquettes' };
 const on = Object.fromEntries([...Object.keys(LAYS), ...Object.keys(D.NETS).map(k => 'net_' + k)].map(k => [k, true]));
-let ph = Math.min(N, Math.max(1, +(Q.get('ph') || 11))), ecl = +(Q.get('ecl') || 0), cn = +(Q.get('cn') || 0), cw = +(Q.get('cw') || 0);
+let ph = Math.min(N, Math.max(1, +(Q.get('ph') || 1))), ecl = +(Q.get('ecl') || 0), cn = +(Q.get('cn') || 0), cw = +(Q.get('cw') || 0);
 // what each step switches off so that its subject stays visible
 const CACHE = { 1: ['racines', 'terrain', 'arbres'], 2: ['racines', 'terrain', 'arbres'], 3: ['arbres'] }; for (let i = 4; i <= 10; i++) CACHE[i] = ['terrain', 'arbres', 'racines']; CACHE[9].push('toit', 'facade', 'structure', 'plaques', 'bardage'); CACHE[10].push('toit', 'plaques', 'structure', 'facade'); CACHE[10].push(...Object.keys(D.NETS).filter(k => k !== 'ep').map(k => 'net_' + k)); CACHE[11] = ['terrain', 'racines', 'feuilles'];
 const fant = new Map(); parts.filter(p => p.lay === 'maison').forEach(p => p.g.traverse(o => { if (o.isMesh) { const c = o.material.clone(); c.transparent = true; c.opacity = .13; c.depthWrite = false; fant.set(o, [o.material, c]); } }));
